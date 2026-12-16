@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kite X Pro — AI Crypto Auto-Trading Terminal</title>
+<style>
+  :root {
+    --bg: #0b0e11; --panel: #161a1e; --panel2: #1e2329; --border: #2b3139;
+    --text: #eaecef; --muted: #848e9c; --green: #0ecb81; --red: #f6465d;
+    --gold: #f0b90b; --blue: #3861fb; --font-mono: 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; line-height: 1.45; }
+  button, input, select, textarea { font-family: inherit; font-size: 13px; outline: none; }
+  button { cursor: pointer; border: none; border-radius: 6px; font-weight: 600; transition: 0.15s; }
+  button:hover { opacity: 0.9; }
+  input, select, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; width: 100%; }
+  input:focus, select:focus, textarea:focus { border-color: var(--gold); }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .green { color: var(--green); } .red { color: var(--red); } .gold { color: var(--gold); } .muted { color: var(--muted); }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+  .badge-green { background: rgba(14,203,129,0.15); color: var(--green); }
+  .badge-red { background: rgba(246,70,93,0.15); color: var(--red); }
+  .badge-gold { background: rgba(240,185,11,0.15); color: var(--gold); }
+  .badge-blue { background: rgba(56,97,251,0.18); color: #6c8eff; }
+
+  #loginScreen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .login-box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 440px; padding: 24px; }
+  .brand-title { font-size: 22px; font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; user-select: none; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; color: var(--muted); margin-bottom: 4px; font-size: 12px; }
+  .btn-primary { background: var(--gold); color: #0b0e11; padding: 10px 14px; width: 100%; font-weight: 700; }
+  .btn-green { background: var(--green); color: #0b0e11; padding: 9px 12px; font-weight: 700; }
+  .btn-red { background: var(--red); color: #fff; padding: 8px 12px; }
+  .btn-dark { background: var(--panel2); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; }
+
+  #appShell { display: none; min-height: 100vh; flex-direction: column; }
+  .topbar { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .notice-banner { background: rgba(56,97,251,0.18); border-bottom: 1px solid var(--blue); color: #9ab3ff; padding: 7px 16px; font-size: 12px; display: none; }
+  .mirror-banner { background: #2b1d00; border-bottom: 1px solid var(--gold); color: var(--gold); padding: 8px 16px; display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .pulse-bar { background: var(--panel2); border-bottom: 1px solid var(--border); padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; align-items: center; }
+
+  .container { padding: 14px; max-width: 1440px; width: 100%; margin: 0 auto; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .card-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .card-val { font-size: 20px; font-weight: 700; }
+
+  .trade-grid { display: grid; grid-template-columns: 270px 1fr 310px; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 1050px) { .trade-grid { grid-template-columns: 1fr; } }
+
+  .coin-list { max-height: 410px; overflow-y: auto; margin-top: 8px; }
+  .coin-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 8px; border-bottom: 1px solid rgba(43,49,57,0.5); cursor: pointer; border-radius: 4px; }
+  .coin-row:hover, .coin-row.active { background: var(--panel2); }
+  canvas#chartCanvas { width: 100%; height: 290px; background: #0d1116; border: 1px solid var(--border); border-radius: 8px; display: block; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; background: var(--panel2); }
+
+  .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .tab-btn { background: var(--panel); color: var(--muted); border: 1px solid var(--border); padding: 8px 14px; }
+  .tab-btn.active { background: var(--gold); color: #0b0e11; border-color: var(--gold); }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; padding: 18px; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+
+  .fee-breakdown { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 12px; font-size: 12px; }
+  .fee-row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .fee-total { border-top: 1px dashed var(--border); margin-top: 5px; padding-top: 6px; font-weight: 700; font-size: 13px; }
+
+  .chat-fab { position: fixed; right: 18px; bottom: 18px; background: var(--gold); color: #0b0e11; padding: 11px 16px; border-radius: 30px; font-weight: 800; box-shadow: 0 6px 20px rgba(0,0,0,0.5); z-index: 900; }
+  .chat-box { position: fixed; right: 18px; bottom: 70px; width: 350px; max-width: calc(100vw - 36px); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; display: none; flex-direction: column; overflow: hidden; z-index: 950; box-shadow: 0 10px 30px rgba(0,0,0,0.65); }
+  .chat-msgs { height: 240px; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: #0e1217; }
+  .msg { padding: 8px 10px; border-radius: 8px; max-width: 85%; font-size: 12px; }
+  .msg.user { background: rgba(240,185,11,0.18); border: 1px solid rgba(240,185,11,0.4); align-self: flex-end; }
+  .msg.bot { background: var(--panel2); border: 1px solid var(--border); align-self: flex-start; }
+  .faq-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .chip { background: var(--panel2); color: var(--gold); border: 1px solid var(--border); padding: 4px 8px; border-radius: 14px; font-size: 11px; }
+
+  #toast { position: fixed; top: 16px; right: 16px; background: var(--panel2); color: var(--text); border-left: 4px solid var(--green); padding: 10px 14px; border-radius: 6px; display: none; z-index: 2000; box-shadow: 0 6px 20px rgba(0,0,0,0.6); max-width: 340px; }
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="brand-title" onclick="handleSecretBrandTap()" title="Kite X Pro">
+      <span style="color:var(--gold);">⚡ Kite X Pro</span>
+      <span class="badge badge-green">LIVE v6.0</span>
+    </div>
+    <p class="muted" style="margin-top:4px; margin-bottom:16px;">AI Crypto Auto-Trading & Smart Profit Terminal</p>
+
+    <div id="userLoginFields">
+      <div class="form-group">
+        <label>Select Account or Register New ID</label>
+        <select id="loginUidSelect"></select>
+      </div>
+      <div id="newUserBox" style="display:none; background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:12px;">
+        <div class="form-group"><label>Full Name</label><input id="regName" placeholder="e.g. Akash Patel"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>WhatsApp Mobile Number</label><input id="regPhone" placeholder="+91 9876543210"></div>
+      </div>
+      <button class="btn-primary" onclick="loginAsUser()">🚀 Open Trading Dashboard</button>
+    </div>
+
+    <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; font-size:11px;" class="muted">
+      <span>📅 Withdrawals: <b class="gold" id="loginWdWindowTag">1st to 7th Monthly</b></span>
+      <span id="loginLockRuleTag">🔒 90-Day Lock + INR Payouts</span>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== HIDDEN MASTER AUTH MODAL ==================== -->
+<div class="modal-backdrop" id="secretMasterModal">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-header">
+      <b>🛡️ Master Control Access</b>
+      <button class="btn-dark" onclick="closeModal('secretMasterModal')">✕</button>
+    </div>
+    <div class="form-group"><label>Master Admin ID</label><input id="masterId" value="MASTER-ADMIN"></div>
+    <div class="form-group"><label>Master Secret PIN</label><input id="masterPass" type="password" placeholder="Enter PIN (Default: 1234)" onkeypress="if(event.key==='Enter') loginAsMaster()"></div>
+    <button class="btn-primary" onclick="loginAsMaster()">Unlock Control Panel</button>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP SHELL ==================== -->
+<div id="appShell">
+  <div class="notice-banner" id="globalNoticeBanner"></div>
+
+  <div class="mirror-banner" id="mirrorBanner">
+    <div><b>👁️ LIVE MIRROR VIEW:</b> Viewing live user interface for <span id="mirrorUidLabel" class="mono"></span>.</div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <select id="mirrorQuickSwitch" style="width:auto; padding:5px 8px;" onchange="switchMirrorUser(this.value)"></select>
+      <button class="btn-primary" style="width:auto; padding:6px 12px;" onclick="exitMirrorToMaster()">← Back to Control Panel</button>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span class="brand-title" style="font-size:17px; color:var(--gold);" onclick="handleSecretBrandTap()">⚡ Kite X Pro</span>
+      <span class="badge badge-blue" id="roleBadge">TRADING TERMINAL</span>
+      <span class="badge badge-green" id="syncEngineBadge">24×7 Cloud Engine: ACTIVE</span>
+      <span class="badge badge-gold" id="feedStatusBadge">CONNECTING LIVE FEED...</span>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <span class="muted" id="activeUserHeader"></span>
+      <button class="btn-dark" id="switchRoleBtn" style="display:none;" onclick="quickSwitchRole()">← Control Panel</button>
+      <button class="btn-red" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="pulse-bar" id="pulseBar">
+    <span>📊 <b>Top 25 Coins Trend:</b> <span class="green" id="bullCount">Bullish ▲</span> / <span class="red" id="bearCount">Bearish ▼</span></span>
+    <span>🔥 Top Gainer: <b class="green mono" id="topGainerText">SUI +0.00%</b></span>
+    <span>📉 Top Loser: <b class="red mono" id="topLoserText">DOGE 0.00%</b></span>
+    <span style="margin-left:auto;">📅 <b>INR Withdrawal Window:</b> <span class="gold" id="pulseWdWindow">1st – 7th of Every Month</span></span>
+  </div>
+
+  <!-- ==================== USER DASHBOARD ==================== -->
+  <div class="container" id="userView" style="display:none;">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        <button class="btn-green" id="userDepBtn" onclick="openDepositModal()">+ Deposit Funds (Min $100)</button>
+        <button class="btn-primary" style="width:auto;" id="withdrawProfitBtn" onclick="openWithdrawModal('profit')">💸 Withdraw Profit in INR (1st–7th)</button>
+        <button class="btn-dark" id="withdrawPrincipalBtn" onclick="openWithdrawModal('principal')">🔒 Withdraw Principal in INR (1st–7th)</button>
+        <button class="btn-dark" onclick="openModal('payoutProfileModal')">🏦 Bank & UPI Setup</button>
+      </div>
+      <div class="muted" style="font-size:12px;">Support Desk: <b class="green">Kite X Pro Official</b></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="card">
+        <div class="card-title"><span>Locked Principal</span><span class="badge badge-gold" id="uLockBadge">90-Day Lock</span></div>
+        <div class="card-val mono" id="uPrincipal">$0.00</div>
+        <div class="muted" style="font-size:11px; margin-top:4px;" id="uLockInfo">Protected after deposit</div>
+        <div style="background:var(--bg); height:6px; border-radius:4px; margin-top:8px; overflow:hidden;">
+          <div id="uLockBar" style="background:var(--gold); height:100%; width:0%;"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Withdrawable Profit</span><span class="badge badge-green">1st–7th Monthly</span></div>
+        <div class="card-val mono green" id="uProfit">$0.00</div>
+        <div class="muted" style="font-size:11px; margin-top:4px;" id="uProfitInrSub">≈ ₹0.00 (Withdraw 1st–7th of month)</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Total Trades & Win Rate</span><span class="badge badge-blue">Smart Algo</span></div>
+        <div class="card-val mono" id="uTradeStats">0 Trades (0%)</div>
+        <div class="muted" style="font-size:11px; margin-top:4px;" id="uActivePosCount">Active Positions: 0 / 2</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Auto-Trading Engine</span><span id="uAlgoBadge" class="badge badge-green">ACTIVE</span></div>
+        <div class="card-val" style="font-size:15px; margin-top:4px;" id="uAlgoStatusText">24×7 Automated Execution</div>
+        <div class="muted" style="font-size:11px; margin-top:6px;">0.02% Maker Fee • Trailing Profit-Lock at +0.45% 🔒</div>
+      </div>
+    </div>
+
+    <div class="trade-grid">
+      <div class="card">
+        <div class="card-title"><span>Top 25 Crypto Coins</span><span class="mono" id="selectedSymbolTag">BTC/USDT</span></div>
+        <input id="coinSearch" placeholder="Search top 25 coins (BTC, ETH, SOL...)" oninput="renderWatchlist()">
+        <div class="coin-list" id="watchlistContainer"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div>
+            <b style="font-size:15px;" id="chartPairTitle">BTC/USDT</b>
+            <span class="mono green" style="font-size:15px; font-weight:700; margin-left:8px;" id="chartLivePrice">$0.00</span>
+          </div>
+          <span class="badge badge-gold">EMA 9/21 + Trailing SL</span>
+        </div>
+        <canvas id="chartCanvas" width="700" height="290"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>INR Payout & Fee Schedule</span><span class="gold">1st–7th Monthly</span></div>
+        <div style="background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:10px; font-size:12px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span class="muted">Withdrawal Dates:</span><b class="gold" id="uWdWindowPreview">1st – 7th of Month</b></div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span class="muted">USD → INR Rate:</span><b class="mono" id="uRatePreview">₹85</b></div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span class="muted">Platform Fee:</span><b class="mono" id="uPlatFeePreview">2%</b></div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span class="muted">USDT Conversion Fee:</span><b class="mono" id="uConvFeePreview">1.5%</b></div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span class="muted">Bank/UPI Transfer Fee:</span><b class="mono" id="uTransFeePreview">₹25</b></div>
+          <div style="display:flex; justify-content:space-between;"><span class="muted">Saved Payout:</span><b id="savedPayoutPreview" class="gold">Not Set</b></div>
+        </div>
+        <div class="card-title"><span>Recent Deposit / Withdraw Status</span></div>
+        <div id="userTxMiniList" style="max-height:135px; overflow-y:auto; font-size:11px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="nav-tabs" style="margin-bottom:8px;">
+        <button class="tab-btn active" id="uTabOpen" onclick="switchUserBottomTab('open')">⚡ Open Positions</button>
+        <button class="tab-btn" id="uTabHist" onclick="switchUserBottomTab('hist')">📜 Trade History</button>
+        <button class="tab-btn" id="uTabTxHist" onclick="switchUserBottomTab('txhist')">💳 Deposit & Withdrawal History</button>
+        <button class="tab-btn" id="uTabScanner" onclick="switchUserBottomTab('scanner')">🔍 Top 25 Coin Scanner</button>
+      </div>
+      <div class="table-wrap" id="userBottomContent"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MASTER ADMIN PANEL ==================== -->
+  <div class="container" id="masterView" style="display:none;">
+    <div class="nav-tabs">
+      <button class="tab-btn active" id="mTabUsers" onclick="switchMasterTab('users')">👥 All Users & Live Mirror</button>
+      <button class="tab-btn" id="mTabRequests" onclick="switchMasterTab('requests')">💳 Pending Requests (24×7) <span id="pendingBadge" class="badge badge-red">0</span></button>
+      <button class="tab-btn" id="mTabHistory" onclick="switchMasterTab('history')">📜 Deposit & Withdrawal History</button>
+      <button class="tab-btn" id="mTabControl" onclick="switchMasterTab('control')">⚙️ Master Control & Fees</button>
+      <button class="tab-btn" id="mTabWhatsapp" onclick="switchMasterTab('whatsapp')">📲 WhatsApp Alerts (8980037922)</button>
+      <button class="tab-btn" id="mTabCloud" onclick="switchMasterTab('cloud')">☁️ Live Sync & Share Link</button>
+    </div>
+
+    <!-- Master Tab 1: Users -->
+    <div id="masterTabUsers">
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-title"><span>⚡ Credit Balance Directly to Any User ID</span></div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; align-items:end;">
+          <div><label class="muted" style="font-size:11px;">Select User ID</label><select id="mCreditUid"></select></div>
+          <div><label class="muted" style="font-size:11px;">Amount ($ USD)</label><input type="number" id="mCreditAmount" value="100" min="10"></div>
+          <div><label class="muted" style="font-size:11px;">Note / UTR</label><input id="mCreditNote" value="Verified Direct Deposit"></div>
+          <button class="btn-green" onclick="masterDirectCredit()">✅ Credit Balance & Start Lock</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>All Registered Users Directory</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>User ID & Name</th><th>WhatsApp</th><th>Locked Principal ($)</th><th>Lock Left</th><th>Profit ($)</th><th>Saved Bank / UPI</th><th>Auto-Trader</th><th>Action</th></tr>
+            </thead>
+            <tbody id="masterUsersTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Tab 2: Pending Requests -->
+    <div id="masterTabRequests" style="display:none;">
+      <div class="card">
+        <div class="card-title">
+          <span>All Pending Deposit & Withdrawal Requests (Always Accessible 24×7)</span>
+          <span class="badge badge-green">Master WhatsApp: +91 8980037922</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>User ID</th><th>Type</th><th>Gross ($)</th><th>Net INR Payout & Fees</th><th>UTR / Payout Details</th><th>Proof / WhatsApp / QR</th><th>Master Action</th></tr>
+            </thead>
+            <tbody id="masterRequestsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Tab 3: Complete History -->
+    <div id="masterTabHistory" style="display:none;">
+      <div class="card">
+        <div class="card-title">
+          <span>Complete Deposit & Withdrawal History (All Users — Always Accessible)</span>
+          <select id="mHistFilter" style="width:auto; padding:4px 8px;" onchange="renderMasterDashboard()">
+            <option value="ALL">All Transactions</option>
+            <option value="DEPOSIT">Deposits Only</option>
+            <option value="WITHDRAW">Withdrawals Only</option>
+            <option value="APPROVED">Approved Only</option>
+            <option value="PENDING">Pending Only</option>
+            <option value="REJECTED">Rejected Only</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Req ID</th><th>Time</th><th>User ID</th><th>Type</th><th>Amount ($)</th><th>Fee Breakdown</th><th>Net INR Credited</th><th>UTR / Bank / UPI</th><th>Status</th></tr>
+            </thead>
+            <tbody id="masterHistoryTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Tab 4: Master Control -->
+    <div id="masterTabControl" style="display:none;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:12px;">
+        <div class="card">
+          <div class="card-title"><span>💳 Payment, Withdrawal Window & INR Fees</span><span class="badge badge-gold">Live Config</span></div>
+          <div class="form-group"><label>Master WhatsApp Alert Number (For Deposit/Withdraw Alerts)</label><input id="cfgMasterWa" placeholder="8980037922"></div>
+          <div class="form-group"><label>Receiving UPI ID</label><input id="cfgUpi"></div>
+          <div class="form-group"><label>Receiving USDT (TRC20) Address</label><input id="cfgUsdt"></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <div class="form-group"><label>Min Deposit ($)</label><input type="number" id="cfgMinDep"></div>
+            <div class="form-group"><label>Lock Days</label><input type="number" id="cfgLockDays"></div>
+            <div class="form-group"><label>1 USD = ₹ Rate</label><input type="number" id="cfgInrRate" step="0.1"></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="form-group"><label>Withdrawal Start Day (1–31)</label><input type="number" id="cfgWdStartDay" min="1" max="31"></div>
+            <div class="form-group"><label>Withdrawal End Day (1–31)</label><input type="number" id="cfgWdEndDay" min="1" max="31"></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <div class="form-group"><label>Platform Fee (%)</label><input type="number" id="cfgPlatformFee" step="0.1" min="0"></div>
+            <div class="form-group"><label>USDT Convert Fee (%)</label><input type="number" id="cfgConvertFee" step="0.1" min="0"></div>
+            <div class="form-group"><label>Bank Transfer Fee (₹)</label><input type="number" id="cfgTransferFee" step="1" min="0"></div>
+          </div>
+          <div class="form-group"><label>Live Notice Banner on User Screen (Leave blank to hide)</label><input id="cfgNotice" placeholder="e.g. Withdrawals open from 1st to 7th of every month."></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="form-group"><label>Change Master PIN</label><input id="cfgNewPin" placeholder="New PIN"></div>
+            <div class="form-group"><label>Accept Deposits?</label><select id="cfgAllowDep"><option value="true">Yes (Active)</option><option value="false">No (Paused)</option></select></div>
+          </div>
+          <button class="btn-green" style="width:100%;" onclick="saveMasterLiveSettings()">💾 Save All Live Changes</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>📚 Add Custom FAQ Q&A to Chat Box</span></div>
+          <div class="form-group"><label>Question (FAQ Question)</label><input id="newFaqQ" placeholder="e.g. When can I withdraw?"></div>
+          <div class="form-group"><label>Keyword</label><input id="newFaqK" placeholder="e.g. date"></div>
+          <div class="form-group"><label>Auto Reply Answer</label><textarea id="newFaqA" rows="2" placeholder="Write answer..."></textarea></div>
+          <button class="btn-primary" onclick="addCustomFaq()">+ Add New FAQ</button>
+          <div id="customFaqList" style="margin-top:12px; max-height:180px; overflow-y:auto;"></div>
+          <div style="margin-top:12px; padding:10px; background:var(--panel2); border-radius:8px; font-size:11px;" class="muted">
+            <b>🔐 Secret Master Access Tip:</b> Master login is completely hidden from regular users. To open Master Control anytime, tap the <b>"⚡ Kite X Pro"</b> logo 5 times quickly or open your URL with <b>?admin=1</b>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Tab 5: WhatsApp & Chat -->
+    <div id="masterTabWhatsapp" style="display:none;">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:12px;">
+        <div class="card">
+          <div class="card-title"><span>📲 Master WhatsApp Alert Feed (+91 <span id="waHeaderNum">8980037922</span>)</span></div>
+          <div id="whatsappLogsList" style="max-height:360px; overflow-y:auto;"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>💬 User Support Chat Inbox (By UID)</span></div>
+          <div id="masterChatInbox" style="max-height:260px; overflow-y:auto; margin-bottom:10px;"></div>
+          <div style="display:flex; gap:8px;">
+            <select id="replyUidSelect" style="width:120px;"></select>
+            <input id="masterReplyInput" placeholder="Type reply to user...">
+            <button class="btn-primary" style="width:auto;" onclick="sendMasterReply()">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Tab 6: Cloud Sync & Share Link -->
+    <div id="masterTabCloud" style="display:none;">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-title"><span>🔗 User-Only Shareable Link (Master Hidden + Auto Cloud Sync)</span><span class="badge badge-green">User Link</span></div>
+        <p class="muted" style="margin-bottom:10px;">Share this link with users. It opens only the User Panel (Master login disabled on this link) and syncs automatically with Supabase:</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <input id="shareAppUrlInput" placeholder="https://tangerine-dieffenbachia-073b9b.netlify.app/?mode=user">
+          <button class="btn-primary" style="width:auto;" onclick="copyShareLink()">📋 Copy User Link</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>☁️ Multi-Device Live Sync (Cloud + Cross-Tab Channel)</span><span id="cloudStatusBadge" class="badge badge-green">Live Sync Ready ✓</span></div>
+        <p class="muted" style="margin-bottom:12px;">Updates sync across open tabs instantly and push/pull with Supabase automatically:</p>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:10px; margin-bottom:12px;">
+          <div><label class="muted" style="font-size:11px;">Supabase Project URL</label><input id="supaUrlInput" placeholder="https://sfxbpjxhkabfgvewidht.supabase.co"></div>
+          <div><label class="muted" style="font-size:11px;">Supabase Anon / Publishable Key</label><input id="supaKeyInput" placeholder="sb_publishable_..."></div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn-green" onclick="saveCloudConfig()">🔗 Connect & Sync Now</button>
+          <button class="btn-dark" onclick="loadFromSupabase(true)">🔄 Pull Latest from Cloud</button>
+          <button class="btn-dark" onclick="exportBackupJson()">📥 Export Full Backup (.json)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== DEPOSIT MODAL ==================== -->
+<div class="modal-backdrop" id="depositModal">
+  <div class="modal">
+    <div class="modal-header">
+      <b id="depModalTitle">💰 Deposit Request</b>
+      <button class="btn-dark" onclick="closeModal('depositModal')">✕</button>
+    </div>
+    <div style="background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:10px; font-size:12px;">
+      <div><b>UPI ID:</b> <span class="gold mono" id="modalUpiShow"></span> <span class="muted" id="modalRateShow"></span></div>
+      <div style="margin-top:4px;"><b>USDT (TRC20):</b> <span class="gold mono" id="modalUsdtShow"></span></div>
+      <div class="muted" style="margin-top:4px;" id="modalLockRuleShow"></div>
+    </div>
+    <div class="form-group"><label id="depAmtLabel">Amount ($ USD)</label><input type="number" id="depAmount" value="100" min="100"></div>
+    <div class="form-group"><label>Payment Method</label><select id="depMethod"><option>UPI / Bank Transfer</option><option>USDT (TRC20)</option></select></div>
+    <div class="form-group"><label>Transaction UTR / Hash ID</label><input id="depUtr" placeholder="Enter 12-digit UTR or Tx Hash"></div>
+    <div class="form-group">
+      <label>📸 Upload Payment Screenshot (Required)</label>
+      <input type="file" id="depScreenshotFile" accept="image/*" onchange="previewDepositImg(event)">
+      <img id="depImgPreview" style="display:none; max-height:140px; margin-top:8px; border-radius:6px; border:1px solid var(--border);">
+    </div>
+    <button class="btn-green" style="width:100%;" onclick="submitDepositRequest()">✅ Submit Deposit & Notify on WhatsApp</button>
+  </div>
+</div>
+
+<!-- ==================== WITHDRAW MODAL ==================== -->
+<div class="modal-backdrop" id="withdrawModal">
+  <div class="modal">
+    <div class="modal-header"><b id="withdrawModalTitle">💸 INR Withdrawal Request (1st–7th)</b><button class="btn-dark" onclick="closeModal('withdrawModal')">✕</button></div>
+    <input type="hidden" id="wdType" value="profit">
+    <div style="background:rgba(240,185,11,0.12); border:1px solid rgba(240,185,11,0.35); color:var(--gold); padding:8px 10px; border-radius:6px; margin-bottom:10px; font-size:12px;">
+      📅 <b>Monthly Withdrawal Schedule:</b> Withdrawal requests are accepted strictly from the <b>1st to 7th</b> of every month.
+    </div>
+    <div class="form-group">
+      <label>Withdrawal Amount ($ USD)</label>
+      <input type="number" id="wdAmount" min="5" step="0.01" oninput="updateWithdrawFeePreview()">
+    </div>
+
+    <div class="fee-breakdown" id="wdFeeBox">
+      <div class="fee-row"><span class="muted">Gross Withdrawal ($ USD):</span><span class="mono" id="wdGrossUsd">$0.00</span></div>
+      <div class="fee-row"><span class="muted">Platform Fee (<span id="wdPlatPctLbl">2</span>%):</span><span class="mono red" id="wdPlatFeeUsd">-$0.00</span></div>
+      <div class="fee-row"><span class="muted">USDT Conversion Fee (<span id="wdConvPctLbl">1.5</span>%):</span><span class="mono red" id="wdConvFeeUsd">-$0.00</span></div>
+      <div class="fee-row"><span class="muted">Net USDT Converted (1 USD = ₹<span id="wdRateLbl">85</span>):</span><span class="mono" id="wdGrossInr">₹0.00</span></div>
+      <div class="fee-row"><span class="muted">Bank / UPI Transfer Fee:</span><span class="mono red" id="wdTransFeeInr">-₹25.00</span></div>
+      <div class="fee-row fee-total"><span>Net INR Receivable in Bank/UPI:</span><span class="mono green" id="wdNetInr">₹0.00</span></div>
+    </div>
+
+    <div class="form-group"><label>Account Holder Name</label><input id="wdHolder"></div>
+    <div class="form-group"><label>Bank Name</label><input id="wdBank"></div>
+    <div class="form-group"><label>Bank Account Number</label><input id="wdAcc"></div>
+    <div class="form-group"><label>IFSC Code</label><input id="wdIfsc"></div>
+    <div class="form-group"><label>UPI ID</label><input id="wdUpi" placeholder="name@upi"></div>
+    <button class="btn-primary" onclick="submitWithdrawRequest()">💸 Submit INR Withdrawal & Send WhatsApp Alert</button>
+  </div>
+</div>
+
+<!-- ==================== PAYOUT PROFILE MODAL ==================== -->
+<div class="modal-backdrop" id="payoutProfileModal">
+  <div class="modal">
+    <div class="modal-header"><b>🏦 Save Your Bank & UPI Details (For INR Payouts)</b><button class="btn-dark" onclick="closeModal('payoutProfileModal')">✕</button></div>
+    <div class="form-group"><label>Account Holder Full Name</label><input id="ppHolder"></div>
+    <div class="form-group"><label>Bank Name</label><input id="ppBank"></div>
+    <div class="form-group"><label>Account Number</label><input id="ppAcc"></div>
+    <div class="form-group"><label>IFSC Code</label><input id="ppIfsc"></div>
+    <div class="form-group"><label>UPI ID</label><input id="ppUpi"></div>
+    <button class="btn-green" style="width:100%;" onclick="savePayoutProfile()">💾 Save INR Payout Details</button>
+  </div>
+</div>
+
+<!-- ==================== MASTER INSPECT MODAL ==================== -->
+<div class="modal-backdrop" id="masterInspectModal">
+  <div class="modal">
+    <div class="modal-header"><b id="inspectTitle">Verification & Easy-Payout</b><button class="btn-dark" onclick="closeModal('masterInspectModal')">✕</button></div>
+    <div id="inspectBody"></div>
+  </div>
+</div>
+
+<!-- ==================== FLOATING CHAT ==================== -->
+<button class="chat-fab" onclick="toggleChatBox()">💬 FAQ & Support Chat</button>
+<div class="chat-box" id="chatBox">
+  <div style="background:var(--panel2); padding:10px 12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
+    <b>🤖 Kite X Pro Auto-FAQ & Help</b>
+    <button class="btn-dark" style="padding:3px 8px;" onclick="toggleChatBox()">✕</button>
+  </div>
+  <div class="faq-chips" id="faqChipsBar"></div>
+  <div class="chat-msgs" id="chatMsgs"></div>
+  <div style="padding:8px; display:flex; gap:6px; border-top:1px solid var(--border);">
+    <input id="chatInput" placeholder="Ask a question..." onkeypress="if(event.key==='Enter') sendUserChat()">
+    <button class="btn-primary" style="width:auto;" onclick="sendUserChat()">Send</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'KITEX_PRO_STATE_LIVE_V60';
+const SYNC_CHANNEL_NAME = 'KITEX_PRO_LIVE_SYNC_V60';
+const DEFAULT_SUPA_URL = 'https://sfxbpjxhkabfgvewidht.supabase.co';
+const DEFAULT_SUPA_KEY = 'sb_publishable_Uj6RNk0yJPrdCMeiiiQoOQ___ZiUO0Z';
+const DEFAULT_HOSTED_URL = 'https://tangerine-dieffenbachia-073b9b.netlify.app';
+
+const COINS = [
+  { sym: 'BTC', price: 96420, chg: 1.85 },
+  { sym: 'ETH', price: 3420, chg: 2.14 },
+  { sym: 'SOL', price: 218.5, chg: 4.12 },
+  { sym: 'BNB', price: 685.0, chg: 0.95 },
+  { sym: 'XRP', price: 2.42, chg: 3.40 },
+  { sym: 'SUI', price: 4.65, chg: 6.42 },
+  { sym: 'LINK', price: 24.8, chg: 2.90 },
+  { sym: 'AVAX', price: 44.2, chg: 1.60 },
+  { sym: 'ADA', price: 1.08, chg: -0.85 },
+  { sym: 'DOGE', price: 0.38, chg: -2.18 },
+  { sym: 'TON', price: 6.15, chg: 1.45 },
+  { sym: 'DOT', price: 8.90, chg: 0.72 },
+  { sym: 'NEAR', price: 6.80, chg: 3.10 },
+  { sym: 'APT', price: 13.4, chg: 2.35 },
+  { sym: 'RENDER', price: 9.20, chg: 5.10 },
+  { sym: 'LTC', price: 98.4, chg: 1.25 },
+  { sym: 'UNI', price: 12.6, chg: 2.05 },
+  { sym: 'AAVE', price: 178.0, chg: 3.15 },
+  { sym: 'TRX', price: 0.245, chg: 0.88 },
+  { sym: 'POL', price: 0.54, chg: -0.42 },
+  { sym: 'SHIB', price: 0.000024, chg: 1.92 },
+  { sym: 'PEPE', price: 0.000018, chg: 4.85 },
+  { sym: 'ATOM', price: 8.45, chg: 1.15 },
+  { sym: 'FIL', price: 5.90, chg: -1.10 },
+  { sym: 'INJ', price: 26.4, chg: 3.75 }
+];
+
+let appState = loadState();
+let sessionRole = null;
+let activeUserId = 'UID-101';
+let isMirrorMode = false;
+let selectedCoin = 'BTC';
+let userBottomTab = 'open';
+let depScreenshotData = '';
+let candles = [];
+let liveFeedConnected = false;
+let cloudSyncActive = false;
+let secretTapCount = 0;
+let secretTapTimer = null;
+
+const syncChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(SYNC_CHANNEL_NAME) : null;
+if (syncChannel) {
+  syncChannel.onmessage = (ev) => {
+    if (!ev || !ev.data || ev.data.type !== 'STATE_UPDATE' || !ev.data.payload) return;
+    applyRemotePayload(ev.data.payload, false);
+  };
+}
+
+window.addEventListener('storage', (ev) => {
+  if (ev.key === STORAGE_KEY && ev.newValue) {
+    try {
+      applyRemotePayload(JSON.parse(ev.newValue), false);
+    } catch (e) {}
+  }
+});
+
+function sanitizeSupaUrl(raw) {
+  let s = (raw || '').trim();
+  const match = s.match(/https?:\/\/[a-zA-Z0-9.-]+\.supabase\.co/i);
+  if (match) s = match[0].toLowerCase();
+  if (s.includes('sfbpjxhkabfgvewidht')) s = DEFAULT_SUPA_URL;
+  return s.replace(/\/+$/, '');
+}
+
+function sanitizeSupaKey(raw) {
+  let k = (raw || '').trim();
+  if (k.startsWith('Sb_publishable_')) {
+    k = 'sb_publishable_' + k.slice('Sb_publishable_'.length);
+  }
+  return k;
+}
+
+function defaultState() {
+  const now = Date.now();
+  return {
+    lastUpdated: now,
+    config: {
+      masterWhatsapp: '8980037922',
+      upi: 'kitexpro.pay@upi',
+      usdt: 'TX9kLm7Qp2vR8nW4xJ6cB3yH5dF1aZ',
+      minDeposit: 100,
+      lockDays: 90,
+      wdStartDay: 1,
+      wdEndDay: 7,
+      inrRate: 85,
+      platformFeePct: 2.0,
+      convertFeePct: 1.5,
+      transferFeeInr: 25,
+      notice: '',
+      masterPin: '1234',
+      allowDeposit: true
+    },
+    faqs: [
+      { q: 'Withdrawal Dates (1st–7th)', k: 'withdraw', a: 'Withdrawal requests can be submitted from the 1st to the 7th of every month. Funds are settled in INR directly to your saved Bank or UPI account.' },
+      { q: 'Deposit & Screenshot', k: 'deposit', a: 'Send at least the minimum deposit amount via UPI or USDT, then enter the UTR/Hash ID and upload the payment screenshot. Balance updates once verified.' },
+      { q: 'INR Withdrawal & Fees', k: 'fee', a: 'All withdrawals are paid in INR. Platform Fee, USDT Conversion Fee, and Bank Transfer Fee are deducted automatically and displayed before you confirm.' },
+      { q: 'Lock Rule & Profit', k: 'lock', a: 'Once a deposit is approved, principal stays locked for the configured lock period, while generated profits can be withdrawn in INR between the 1st and 7th of every month.' }
+    ],
+    cloud: { url: DEFAULT_SUPA_URL, key: DEFAULT_SUPA_KEY, hostedUrl: DEFAULT_HOSTED_URL },
+    users: {
+      'UID-101': {
+        uid: 'UID-101', name: 'Rahul Sharma', phone: '+91 9825011101',
+        principal: 300, lockStart: now - (18 * 86400000), profit: 24.80,
+        algoOn: true, wins: 14, totalTrades: 17,
+        payout: { holder: 'Rahul Sharma', bank: 'HDFC Bank', acc: '501002394812', ifsc: 'HDFC0001234', upi: 'rahul.sharma@okhdfcbank' },
+        positions: [{ id: 'POS-1', sym: 'SOL', entry: 216.2, qty: 0.46, peak: 218.5, locked: true }],
+        history: [{ time: 'Today 14:20', sym: 'ETH', side: 'BUY→SELL', pnl: 4.65, note: '🔒 Trailing Profit-Lock' }]
+      },
+      'UID-102': {
+        uid: 'UID-102', name: 'Priya Patel', phone: '+91 9825022202',
+        principal: 500, lockStart: now - (45 * 86400000), profit: 68.40,
+        algoOn: true, wins: 28, totalTrades: 33,
+        payout: { holder: 'Priya Patel', bank: 'SBI', acc: '30981277451', ifsc: 'SBIN0004321', upi: 'priya.patel@oksbi' },
+        positions: [], history: []
+      },
+      'UID-103': {
+        uid: 'UID-103', name: 'Amit Verma', phone: '+91 9825033303',
+        principal: 0, lockStart: 0, profit: 0, algoOn: false, wins: 0, totalTrades: 0,
+        payout: { holder: '', bank: '', acc: '', ifsc: '', upi: '' },
+        positions: [], history: []
+      }
+    },
+    requests: [
+      {
+        id: 'REQ-501', time: 'Today 16:40', uid: 'UID-103', type: 'DEPOSIT', amount: 150,
+        method: 'UPI', utr: '435198201944', screenshot: '', status: 'PENDING',
+        payoutSnapshot: null, feeDetails: null
+      },
+      {
+        id: 'REQ-500', time: 'Yesterday 18:15', uid: 'UID-101', type: 'DEPOSIT', amount: 300,
+        method: 'UPI', utr: '435091827364', screenshot: '', status: 'APPROVED',
+        payoutSnapshot: null, feeDetails: null
+      }
+    ],
+    whatsappLogs: [
+      { time: 'Today 16:40', header: 'Kite X Pro', to: '+91 8980037922', text: 'New Deposit Request: UID-103 ($150) — UTR: 435198201944' }
+    ],
+    chats: [
+      { uid: 'UID-101', sender: 'bot', text: 'Welcome to Kite X Pro! Tap a quick topic below or ask your question.' }
+    ]
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const parsed = JSON.parse(raw);
+    const def = defaultState();
+    const savedUrl = sanitizeSupaUrl((parsed.cloud && parsed.cloud.url) || def.cloud.url);
+    const savedKey = sanitizeSupaKey((parsed.cloud && parsed.cloud.key) || def.cloud.key);
+    const savedHosted = ((parsed.cloud && parsed.cloud.hostedUrl) || def.cloud.hostedUrl).trim();
+    return {
+      ...def,
+      ...parsed,
+      lastUpdated: parsed.lastUpdated || def.lastUpdated,
+      config: { ...def.config, ...(parsed.config || {}) },
+      cloud: { url: savedUrl, key: savedKey, hostedUrl: savedHosted }
+    };
+  } catch (e) { return defaultState(); }
+}
+
+function applyRemotePayload(remotePayload, forceApply = false) {
+  if (!remotePayload || typeof remotePayload !== 'object') return false;
+  const remoteTs = remotePayload.lastUpdated || 0;
+  const localTs = appState.lastUpdated || 0;
+  if (!forceApply && remoteTs <= localTs) return false;
+
+  const def = defaultState();
+  const keepCloud = {
+    url: sanitizeSupaUrl(appState.cloud && appState.cloud.url) || DEFAULT_SUPA_URL,
+    key: sanitizeSupaKey(appState.cloud && appState.cloud.key) || DEFAULT_SUPA_KEY,
+    hostedUrl: (appState.cloud && appState.cloud.hostedUrl) || DEFAULT_HOSTED_URL
+  };
+
+  appState = {
+    ...def,
+    ...remotePayload,
+    lastUpdated: remoteTs || Date.now(),
+    config: { ...def.config, ...(remotePayload.config || {}) },
+    cloud: keepCloud
+  };
+
+  if (!appState.users[activeUserId]) {
+    const firstUid = Object.keys(appState.users)[0];
+    if (firstUid) activeUserId = firstUid;
+  }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {}
+
+  refreshLoginDropdown();
+  if (!isUserEditing() || forceApply) {
+    if (sessionRole || isMirrorMode) renderAll();
+  }
+  return true;
+}
+
+function saveState(pushCloud = true) {
+  appState.lastUpdated = Date.now();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+  } catch (e) {}
+  if (syncChannel) {
+    try {
+      syncChannel.postMessage({ type: 'STATE_UPDATE', payload: appState });
+    } catch (e) {}
+  }
+  if (pushCloud && appState.cloud && appState.cloud.url && appState.cloud.key) {
+    syncToSupabase();
+  }
+}
+
+function buildHeaderModes(key) {
+  return [
+    { 'apikey': key, 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+    { 'apikey': key, 'Content-Type': 'application/json' }
+  ];
+}
+
+async function syncToSupabase(notifyOnError = false) {
+  const url = sanitizeSupaUrl(appState.cloud && appState.cloud.url);
+  const key = sanitizeSupaKey(appState.cloud && appState.cloud.key);
+  if (!url || !key) return false;
+  appState.cloud.url = url;
+  appState.cloud.key = key;
+
+  const modes = buildHeaderModes(key);
+  let lastStatus = 0;
+
+  for (const baseHeaders of modes) {
+    try {
+      const res = await fetch(`${url}/rest/v1/kitex_state?on_conflict=id`, {
+        method: 'POST',
+        headers: {
+          ...baseHeaders,
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify({
+          id: 'main',
+          payload: appState,
+          updated_at: new Date().toISOString()
+        })
+      });
+      lastStatus = res.status;
+      if (res.ok) {
+        cloudSyncActive = true;
+        updateCloudBadge();
+        return true;
+      }
+      if (res.status !== 401) break;
+    } catch (e) {
+      cloudSyncActive = false;
+      updateCloudBadge();
+      if (notifyOnError) showToast('Local & Multi-Tab Sync active (Cloud offline).');
+      return false;
+    }
+  }
+
+  cloudSyncActive = false;
+  updateCloudBadge();
+  if (notifyOnError) {
+    showToast('Run the 3-line GRANT SQL in Supabase to enable Cloud Sync (' + lastStatus + ').', true);
+  }
+  return false;
+}
+
+function isUserEditing() {
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+    return true;
+  }
+  const backdrops = document.querySelectorAll('.modal-backdrop');
+  for (const el of backdrops) {
+    if (el.style.display === 'flex') return true;
+  }
+  return false;
+}
+
+async function loadFromSupabase(forceApply = false) {
+  const url = sanitizeSupaUrl(appState.cloud && appState.cloud.url);
+  const key = sanitizeSupaKey(appState.cloud && appState.cloud.key);
+  if (!url || !key) return false;
+  appState.cloud.url = url;
+  appState.cloud.key = key;
+
+  const modes = buildHeaderModes(key);
+  let lastStatus = 0;
+
+  for (const baseHeaders of modes) {
+    try {
+      const res = await fetch(`${url}/rest/v1/kitex_state?id=eq.main&select=payload,updated_at`, {
+        method: 'GET',
+        headers: baseHeaders,
+        cache: 'no-store'
+      });
+      lastStatus = res.status;
+      if (res.ok) {
+        const rows = await res.json();
+        cloudSyncActive = true;
+        updateCloudBadge();
+        if (!Array.isArray(rows) || rows.length === 0 || !rows[0].payload) {
+          if (forceApply) await syncToSupabase(true);
+          return true;
+        }
+        const remotePayload = {
+          ...rows[0].payload,
+          lastUpdated: rows[0].payload.lastUpdated || (rows[0].updated_at ? Date.parse(rows[0].updated_at) : Date.now())
+        };
+        const applied = applyRemotePayload(remotePayload, forceApply);
+        if (forceApply && !applied) {
+          showToast('Live cloud data is already up to date!');
+        }
+        return true;
+      }
+      if (res.status !== 401) break;
+    } catch (e) {
+      updateCloudBadge();
+      if (forceApply) showToast('Local & Multi-Tab Sync active (Cloud offline).');
+      return false;
+    }
+  }
+
+  updateCloudBadge();
+  if (forceApply) {
+    showToast('Run the 3-line GRANT SQL in Supabase to enable Cloud Sync (' + lastStatus + ').', true);
+  }
+  return false;
+}
+
+function updateCloudBadge() {
+  const badge = document.getElementById('cloudStatusBadge');
+  const topBadge = document.getElementById('syncEngineBadge');
+  if (badge) {
+    if (cloudSyncActive) {
+      badge.textContent = 'Cloud Connected ✓';
+      badge.className = 'badge badge-green';
+    } else {
+      badge.textContent = 'Live Sync Ready ✓';
+      badge.className = 'badge badge-green';
+    }
+  }
+  if (topBadge) {
+    topBadge.textContent = cloudSyncActive ? '24×7 Cloud Sync: ACTIVE' : '24×7 Live Sync: ACTIVE';
+  }
+}
+
+function getEffectiveShareUrl() {
+  let base = (appState.cloud && appState.cloud.hostedUrl) || DEFAULT_HOSTED_URL;
+  try {
+    const loc = window.location.href;
+    if (loc.startsWith('http://') || loc.startsWith('https://')) {
+      const u = new URL(loc);
+      u.searchParams.delete('admin');
+      u.hash = '';
+      base = u.origin + u.pathname;
+    }
+  } catch (e) {}
+  try {
+    const out = new URL(base);
+    out.searchParams.set('mode', 'user');
+    return out.toString();
+  } catch (e) {
+    return base + (base.includes('?') ? '&' : '?') + 'mode=user';
+  }
+}
+
+function updateShareUrlBox() {
+  const el = document.getElementById('shareAppUrlInput');
+  if (!el) return;
+  if (!el.value || el.value.startsWith('content://') || el.value.startsWith('file://')) {
+    el.value = getEffectiveShareUrl();
+  }
+}
+
+function copyShareLink() {
+  const el = document.getElementById('shareAppUrlInput');
+  if (!el) return;
+  let val = (el.value || '').trim();
+  if (!val || val.startsWith('content://') || val.startsWith('file://')) {
+    val = getEffectiveShareUrl();
+    el.value = val;
+  }
+  appState.cloud.hostedUrl = val;
+  saveState(false);
+  navigator.clipboard?.writeText(val).then(
+    () => showToast('Web link copied! Upload index.html to Netlify & share this link.'),
+    () => { el.select(); document.execCommand('copy'); showToast('Web link copied!'); }
+  );
+}
+
+function isWithdrawalWindowOpen() {
+  const todayDate = new Date().getDate();
+  const start = parseInt(appState.config.wdStartDay) || 1;
+  const end = parseInt(appState.config.wdEndDay) || 7;
+  return todayDate >= start && todayDate <= end;
+}
+
+function getOrdinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+function getWithdrawalWindowText() {
+  const start = parseInt(appState.config.wdStartDay) || 1;
+  const end = parseInt(appState.config.wdEndDay) || 7;
+  return `${getOrdinal(start)} to ${getOrdinal(end)}`;
+}
+
+function sendMasterWhatsAppAlert(messageText, openPopup = true) {
+  const rawNum = (appState.config.masterWhatsapp || '8980037922').replace(/\D/g, '');
+  const fullWaNum = rawNum.length === 10 ? '91' + rawNum : rawNum;
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  appState.whatsappLogs.unshift({
+    time: 'Today ' + nowStr,
+    header: 'Kite X Pro Alert',
+    to: '+' + fullWaNum,
+    text: messageText
+  });
+
+  if (openPopup && fullWaNum) {
+    const waUrl = `https://wa.me/${fullWaNum}?text=${encodeURIComponent(messageText)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+}
+
+function calculateWithdrawalFees(grossUsd) {
+  const cfg = appState.config;
+  const platPct = parseFloat(cfg.platformFeePct) || 0;
+  const convPct = parseFloat(cfg.convertFeePct) || 0;
+  const transInr = parseFloat(cfg.transferFeeInr) || 0;
+  const rate = parseFloat(cfg.inrRate) || 85;
+
+  const platFeeUsd = +(grossUsd * (platPct / 100)).toFixed(2);
+  const convFeeUsd = +(grossUsd * (convPct / 100)).toFixed(2);
+  const netUsd = Math.max(0, +(grossUsd - platFeeUsd - convFeeUsd).toFixed(2));
+  const grossInr = +(netUsd * rate).toFixed(2);
+  const netInr = Math.max(0, +(grossInr - transInr).toFixed(2));
+
+  return {
+    grossUsd: +grossUsd.toFixed(2),
+    platPct, platFeeUsd, convPct, convFeeUsd,
+    netUsd, rate, grossInr, transInr, netInr
+  };
+}
+
+function showToast(msg, isErr = false) {
+  const t = document.getElementById('toast');
+  t.style.borderLeftColor = isErr ? 'var(--red)' : 'var(--green)';
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 3800);
+}
+
+function isUserOnlyMode() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'user' || window.location.hash === '#user') return true;
+  } catch (e) {}
+  return Boolean(appState.config && appState.config.userOnlyMode);
+}
+
+function handleSecretBrandTap() {
+  if (isUserOnlyMode()) return;
+  secretTapCount++;
+  clearTimeout(secretTapTimer);
+  secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1800);
+  if (secretTapCount >= 5) {
+    secretTapCount = 0;
+    openModal('secretMasterModal');
+  }
+}
+
+function checkUrlAdminParam() {
+  if (isUserOnlyMode()) return;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('admin') === '1' || window.location.hash === '#admin') {
+      openModal('secretMasterModal');
+    }
+  } catch (e) {}
+}
+
+function refreshLoginDropdown() {
+  const sel = document.getElementById('loginUidSelect');
+  sel.innerHTML = Object.values(appState.users).map(u => `<option value="${u.uid}">${u.uid} — ${u.name} ($${u.principal} Locked)</option>`).join('') +
+    `<option value="NEW">+ Register New User ID</option>`;
+  document.getElementById('loginWdWindowTag').textContent = `${getWithdrawalWindowText()} Monthly`;
+  document.getElementById('loginLockRuleTag').textContent = `🔒 ${appState.config.lockDays}-Day Lock + INR Payouts`;
+}
+refreshLoginDropdown();
+checkUrlAdminParam();
+loadFromSupabase(false);
+setInterval(() => {
+  if (!sessionRole && !isMirrorMode && appState.cloud && appState.cloud.url && appState.cloud.key) {
+    loadFromSupabase(false);
+  }
+}, 4000);
+
+document.getElementById('loginUidSelect').addEventListener('change', function() {
+  document.getElementById('newUserBox').style.display = this.value === 'NEW' ? 'block' : 'none';
+});
+
+function loginAsUser() {
+  const sel = document.getElementById('loginUidSelect').value;
+  if (sel === 'NEW') {
+    const name = document.getElementById('regName').value.trim() || 'New User';
+    const phone = document.getElementById('regPhone').value.trim() || '+91 9000000000';
+    const nextNum = 101 + Object.keys(appState.users).length;
+    const newUid = 'UID-' + nextNum;
+    appState.users[newUid] = {
+      uid: newUid, name, phone, principal: 0, lockStart: 0, profit: 0,
+      algoOn: false, wins: 0, totalTrades: 0,
+      payout: { holder: name, bank: '', acc: '', ifsc: '', upi: '' },
+      positions: [], history: []
+    };
+    activeUserId = newUid;
+    saveState(true);
+    showToast('New account created: ' + newUid);
+  } else {
+    activeUserId = sel;
+  }
+  sessionRole = 'user';
+  isMirrorMode = false;
+  enterApp();
+}
+
+function loginAsMaster() {
+  if (isUserOnlyMode()) return showToast('This link is configured for User Panel only.', true);
+  const pass = document.getElementById('masterPass').value;
+  if (pass !== (appState.config.masterPin || '1234')) return showToast('Invalid PIN!', true);
+  document.getElementById('masterPass').value = '';
+  closeModal('secretMasterModal');
+  sessionRole = 'master';
+  isMirrorMode = false;
+  enterApp();
+}
+
+function enterApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appShell').style.display = 'flex';
+  initCandles();
+  fetchLiveCoinRates();
+  loadFromSupabase(false);
+  renderAll();
+}
+
+function logout() {
+  sessionRole = null; isMirrorMode = false;
+  refreshLoginDropdown();
+  document.getElementById('appShell').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+
+function quickSwitchRole() {
+  if (sessionRole === 'master') {
+    sessionRole = 'user';
+    isMirrorMode = false;
+    renderAll();
+  }
+}
+
+function openMirrorView(uid) { activeUserId = uid; isMirrorMode = true; renderAll(); }
+function switchMirrorUser(uid) { activeUserId = uid; renderAll(); }
+function exitMirrorToMaster() { isMirrorMode = false; sessionRole = 'master'; renderAll(); }
+
+function renderAll() {
+  const cfg = appState.config;
+  const nb = document.getElementById('globalNoticeBanner');
+  if (cfg.notice) { nb.style.display = 'block'; nb.innerHTML = '📢 <b>Notice:</b> ' + cfg.notice; }
+  else { nb.style.display = 'none'; }
+
+  if (isUserOnlyMode() && sessionRole === 'master') {
+    sessionRole = 'user';
+    isMirrorMode = false;
+  }
+  const showingUser = isUserOnlyMode() ? true : ((sessionRole === 'user') || isMirrorMode);
+  document.getElementById('userView').style.display = showingUser ? 'block' : 'none';
+  document.getElementById('masterView').style.display = showingUser ? 'none' : 'block';
+  document.getElementById('mirrorBanner').style.display = isMirrorMode ? 'flex' : 'none';
+  document.getElementById('pulseWdWindow').textContent = `${getWithdrawalWindowText()} of Every Month`;
+
+  updatePulseBar();
+  updateCloudBadge();
+
+  if (showingUser) {
+    const u = appState.users[activeUserId];
+    document.getElementById('roleBadge').textContent = isMirrorMode ? 'LIVE MIRROR' : 'TRADING TERMINAL';
+    document.getElementById('activeUserHeader').textContent = `${u.uid} (${u.name})`;
+    document.getElementById('switchRoleBtn').style.display = 'none';
+    if (isMirrorMode) {
+      document.getElementById('mirrorUidLabel').textContent = `${u.uid} (${u.name})`;
+      document.getElementById('mirrorQuickSwitch').innerHTML = Object.values(appState.users).map(x => `<option value="${x.uid}" ${x.uid===activeUserId?'selected':''}>${x.uid} — ${x.name}</option>`).join('');
+    }
+    renderUserDashboard();
+  } else {
+    document.getElementById('roleBadge').textContent = 'MASTER ADMIN';
+    document.getElementById('activeUserHeader').textContent = 'Master Control';
+    document.getElementById('switchRoleBtn').style.display = 'inline-block';
+    document.getElementById('switchRoleBtn').textContent = '⇄ Preview User View';
+    renderMasterDashboard();
+  }
+  renderFaqChips();
+  renderChatMessages();
+}
+
+function formatCoinPrice(p) {
+  if (p < 0.001) return p.toFixed(6);
+  if (p < 10) return p.toFixed(4);
+  return p.toFixed(2);
+}
+
+function updatePulseBar() {
+  const bull = COINS.filter(c => c.chg >= 0).length;
+  const bear = COINS.length - bull;
+  const sorted = [...COINS].sort((a, b) => b.chg - a.chg);
+  const topG = sorted[0];
+  const topL = sorted[sorted.length - 1];
+
+  document.getElementById('bullCount').textContent = `${bull} Bullish ▲`;
+  document.getElementById('bearCount').textContent = `${bear} Bearish ▼`;
+  if (topG) {
+    document.getElementById('topGainerText').textContent = `${topG.sym} ${topG.chg >= 0 ? '+' : ''}${topG.chg.toFixed(2)}%`;
+    document.getElementById('topGainerText').className = `mono ${topG.chg >= 0 ? 'green' : 'red'}`;
+  }
+  if (topL) {
+    document.getElementById('topLoserText').textContent = `${topL.sym} ${topL.chg >= 0 ? '+' : ''}${topL.chg.toFixed(2)}%`;
+    document.getElementById('topLoserText').className = `mono ${topL.chg >= 0 ? 'green' : 'red'}`;
+  }
+
+  const badge = document.getElementById('feedStatusBadge');
+  if (badge) {
+    badge.textContent = liveFeedConnected ? 'LIVE MARKET RATES' : 'LIVE TICKER FEED';
+    badge.className = 'badge ' + (liveFeedConnected ? 'badge-green' : 'badge-gold');
+  }
+}
+
+async function fetchLiveCoinRates() {
+  const trackedSyms = COINS.map(c => c.sym);
+  const pairs = trackedSyms.map(s => `"${s}USDT"`).join(',');
+  try {
+    const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=[${pairs}]`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('Binance response not ok');
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) {
+      data.forEach(item => {
+        const sym = item.symbol.replace(/USDT$/, '');
+        const coin = COINS.find(c => c.sym === sym);
+        const lastPrice = parseFloat(item.lastPrice);
+        const pctChg = parseFloat(item.priceChangePercent);
+        if (coin && !Number.isNaN(lastPrice) && lastPrice > 0) {
+          coin.price = lastPrice < 0.001 ? +lastPrice.toFixed(6) : (lastPrice < 10 ? +lastPrice.toFixed(4) : +lastPrice.toFixed(2));
+          coin.chg = Number.isNaN(pctChg) ? coin.chg : +pctChg.toFixed(2);
+          if (sym === selectedCoin && candles.length) {
+            const lastCandle = candles[candles.length - 1];
+            lastCandle.close = coin.price;
+            if (coin.price > lastCandle.high) lastCandle.high = coin.price;
+            if (coin.price < lastCandle.low) lastCandle.low = coin.price;
+          }
+        }
+      });
+      liveFeedConnected = true;
+      updatePulseBar();
+      if ((sessionRole || isMirrorMode) && !isUserEditing()) {
+        renderWatchlist();
+        drawChart();
+        renderUserBottomTable();
+      }
+    }
+  } catch (e) {
+    liveFeedConnected = false;
+  }
+}
+
+function renderUserDashboard() {
+  const u = appState.users[activeUserId];
+  const cfg = appState.config;
+  const winTxt = getWithdrawalWindowText();
+
+  document.getElementById('userDepBtn').textContent = `+ Deposit Funds (Min $${cfg.minDeposit})`;
+  document.getElementById('withdrawProfitBtn').textContent = `💸 Withdraw Profit in INR (${winTxt})`;
+  document.getElementById('uLockBadge').textContent = `${cfg.lockDays}-Day Lock`;
+  document.getElementById('uWdWindowPreview').textContent = `${winTxt} of Month`;
+  document.getElementById('uRatePreview').textContent = `₹${cfg.inrRate}`;
+  document.getElementById('uPlatFeePreview').textContent = `${cfg.platformFeePct}%`;
+  document.getElementById('uConvFeePreview').textContent = `${cfg.convertFeePct}%`;
+  document.getElementById('uTransFeePreview').textContent = `₹${cfg.transferFeeInr}`;
+  document.getElementById('uPrincipal').textContent = '$' + u.principal.toFixed(2);
+  document.getElementById('uProfit').textContent = '$' + u.profit.toFixed(2);
+  document.getElementById('uProfitInrSub').textContent = `≈ ₹${(u.profit * cfg.inrRate).toFixed(2)} (Withdraw ${winTxt} of month)`;
+
+  const lockDays = cfg.lockDays || 90;
+  if (u.principal > 0 && u.lockStart > 0) {
+    const elapsedDays = Math.min(lockDays, Math.floor((Date.now() - u.lockStart) / 86400000));
+    const remDays = Math.max(0, lockDays - elapsedDays);
+    const pct = Math.min(100, Math.round((elapsedDays / lockDays) * 100));
+    document.getElementById('uLockBar').style.width = pct + '%';
+    if (remDays === 0) {
+      document.getElementById('uLockInfo').innerHTML = `<span class="green">🔓 ${lockDays} days completed! Withdraw ${winTxt}.</span>`;
+      document.getElementById('withdrawPrincipalBtn').textContent = `🔓 Withdraw Principal in INR (${winTxt})`;
+    } else {
+      document.getElementById('uLockInfo').textContent = `Remaining: ${remDays} / ${lockDays} days (${pct}% completed)`;
+      document.getElementById('withdrawPrincipalBtn').textContent = `🔒 Principal Locked (${remDays}d left)`;
+    }
+  } else {
+    document.getElementById('uLockBar').style.width = '0%';
+    document.getElementById('uLockInfo').textContent = `Deposit at least $${cfg.minDeposit} to get started`;
+    document.getElementById('withdrawPrincipalBtn').textContent = `🔒 Withdraw Principal (${winTxt})`;
+  }
+
+  const wr = u.totalTrades ? Math.round((u.wins / u.totalTrades) * 100) : 0;
+  document.getElementById('uTradeStats').textContent = `${u.totalTrades} Trades (${wr}% Win)`;
+  document.getElementById('uActivePosCount').textContent = `Active Positions: ${u.positions.length} / 2`;
+
+  const isRunning = u.algoOn && u.principal >= cfg.minDeposit;
+  document.getElementById('uAlgoBadge').textContent = isRunning ? 'RUNNING' : 'STANDBY';
+  document.getElementById('uAlgoBadge').className = 'badge ' + (isRunning ? 'badge-green' : 'badge-gold');
+  document.getElementById('uAlgoStatusText').textContent = isRunning ? '24×7 Automated Execution' : 'Awaiting Approved Deposit';
+  document.getElementById('savedPayoutPreview').textContent = u.payout.upi || (u.payout.acc ? u.payout.bank + ' ••' + u.payout.acc.slice(-4) : 'Not Set');
+
+  const myReqs = appState.requests.filter(r => r.uid === u.uid);
+  document.getElementById('userTxMiniList').innerHTML = myReqs.length ? myReqs.slice(0, 5).map(r => {
+    const inrTag = r.feeDetails ? ` → <b class="green">₹${r.feeDetails.netInr}</b>` : '';
+    return `<div style="padding:6px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+      <span><b>${r.type}</b> $${r.amount}${inrTag}</span>
+      <span class="badge ${r.status==='APPROVED'?'badge-green':r.status==='REJECTED'?'badge-red':'badge-gold'}">${r.status}</span>
+    </div>`;
+  }).join('') : '<div class="muted">No deposit or withdrawal requests yet.</div>';
+
+  renderWatchlist();
+  drawChart();
+  renderUserBottomTable();
+}
+
+function renderWatchlist() {
+  const q = (document.getElementById('coinSearch').value || '').toUpperCase();
+  const filtered = COINS.filter(c => c.sym.includes(q));
+  document.getElementById('watchlistContainer').innerHTML = filtered.map(c => `
+    <div class="coin-row ${c.sym===selectedCoin?'active':''}" onclick="selectCoin('${c.sym}')">
+      <b>${c.sym}<span class="muted">/USDT</span></b>
+      <div style="text-align:right;" class="mono">
+        <div>$${formatCoinPrice(c.price)}</div>
+        <div class="${c.chg>=0?'green':'red'}" style="font-size:11px;">${c.chg>=0?'+':''}${c.chg}%</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectCoin(sym) {
+  selectedCoin = sym;
+  document.getElementById('selectedSymbolTag').textContent = sym + '/USDT';
+  initCandles(); renderWatchlist(); drawChart();
+}
+
+function switchUserBottomTab(tab) {
+  userBottomTab = tab;
+  const map = { open: 'uTabOpen', hist: 'uTabHist', txhist: 'uTabTxHist', scanner: 'uTabScanner' };
+  Object.keys(map).forEach(k => document.getElementById(map[k]).classList.toggle('active', k === tab));
+  renderUserBottomTable();
+}
+
+function renderUserBottomTable() {
+  const u = appState.users[activeUserId];
+  const el = document.getElementById('userBottomContent');
+  if (userBottomTab === 'open') {
+    if (!u.positions.length) { el.innerHTML = '<div class="muted" style="padding:12px;">No open positions right now.</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>Coin</th><th>Entry Price</th><th>Live Price</th><th>Live P&L ($)</th><th>Protection</th></tr></thead><tbody>` +
+      u.positions.map(p => {
+        const c = COINS.find(x => x.sym === p.sym) || { price: p.entry };
+        const pnl = (c.price - p.entry) * p.qty;
+        return `<tr><td><b>${p.sym}/USDT</b></td><td class="mono">$${formatCoinPrice(p.entry)}</td><td class="mono">$${formatCoinPrice(c.price)}</td>
+          <td class="mono ${pnl>=0?'green':'red'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</td>
+          <td>${p.locked ? '<span class="badge badge-green">🔒 Trailing Profit-Lock</span>' : '<span class="badge badge-blue">Active Guard</span>'}</td></tr>`;
+      }).join('') + `</tbody></table>`;
+  } else if (userBottomTab === 'hist') {
+    el.innerHTML = `<table><thead><tr><th>Time</th><th>Coin</th><th>Side</th><th>Net P&L ($)</th><th>Note</th></tr></thead><tbody>` +
+      (u.history.length ? u.history.map(h => `<tr><td class="muted">${h.time}</td><td><b>${h.sym}</b></td><td>${h.side}</td>
+        <td class="mono ${h.pnl>=0?'green':'red'}">${h.pnl>=0?'+':''}$${h.pnl.toFixed(2)}</td><td>${h.note}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">No trade history yet.</td></tr>') + `</tbody></table>`;
+  } else if (userBottomTab === 'txhist') {
+    const myReqs = appState.requests.filter(r => r.uid === u.uid);
+    el.innerHTML = `<table><thead><tr><th>Req ID</th><th>Time</th><th>Type</th><th>Amount ($)</th><th>Fee Breakdown</th><th>Net INR Payout</th><th>UTR / Account</th><th>Status</th></tr></thead><tbody>` +
+      (myReqs.length ? myReqs.map(r => {
+        const fd = r.feeDetails;
+        const feeText = fd ? `Plat: $${fd.platFeeUsd} + Conv: $${fd.convFeeUsd} + Bank: ₹${fd.transInr}` : '-';
+        const inrText = fd ? `<b class="green mono">₹${fd.netInr.toFixed(2)}</b>` : '-';
+        const refText = r.type === 'DEPOSIT' ? `UTR: ${r.utr}` : (r.payoutSnapshot ? (r.payoutSnapshot.upi || r.payoutSnapshot.acc) : '-');
+        return `<tr><td class="mono">${r.id}</td><td class="muted">${r.time}</td>
+          <td><span class="badge ${r.type==='DEPOSIT'?'badge-blue':'badge-gold'}">${r.type}</span></td>
+          <td class="mono">$${r.amount.toFixed(2)}</td>
+          <td style="font-size:11px;" class="muted">${feeText}</td>
+          <td>${inrText}</td>
+          <td style="font-size:11px;">${refText}</td>
+          <td><span class="badge ${r.status==='APPROVED'?'badge-green':r.status==='REJECTED'?'badge-red':'badge-gold'}">${r.status}</span></td></tr>`;
+      }).join('') : '<tr><td colspan="8" class="muted">No deposit or withdrawal history yet.</td></tr>') + `</tbody></table>`;
+  } else {
+    el.innerHTML = `<table><thead><tr><th>#</th><th>Coin</th><th>Live Price</th><th>24h Change</th><th>AI Signal</th></tr></thead><tbody>` +
+      COINS.map((c, i) => `<tr><td class="muted">${i + 1}</td><td><b>${c.sym}/USDT</b></td><td class="mono">$${formatCoinPrice(c.price)}</td>
+        <td class="mono ${c.chg>=0?'green':'red'}">${c.chg>=0?'+':''}${c.chg}%</td>
+        <td><span class="badge ${c.chg>1.5?'badge-green':'badge-gold'}">${c.chg>1.5?'STRONG BUY':'SCANNING'}</span></td></tr>`).join('') + `</tbody></table>`;
+  }
+}
+
+function openDepositModal() {
+  const cfg = appState.config;
+  if (!cfg.allowDeposit) return showToast('New deposits are temporarily paused.', true);
+  document.getElementById('depModalTitle').textContent = `💰 Deposit Request (Min $${cfg.minDeposit})`;
+  document.getElementById('modalUpiShow').textContent = cfg.upi;
+  document.getElementById('modalRateShow').textContent = `(1 USD = ₹${cfg.inrRate})`;
+  document.getElementById('modalUsdtShow').textContent = cfg.usdt;
+  document.getElementById('modalLockRuleShow').textContent = `⚠️ Once approved, principal remains locked for ${cfg.lockDays} days.`;
+  document.getElementById('depAmtLabel').textContent = `Amount ($ USD — Minimum $${cfg.minDeposit})`;
+  document.getElementById('depAmount').min = cfg.minDeposit;
+  document.getElementById('depAmount').value = cfg.minDeposit;
+  openModal('depositModal');
+}
+
+function openModal(id) {
+  if (id === 'payoutProfileModal') {
+    const p = appState.users[activeUserId].payout;
+    document.getElementById('ppHolder').value = p.holder || '';
+    document.getElementById('ppBank').value = p.bank || '';
+    document.getElementById('ppAcc').value = p.acc || '';
+    document.getElementById('ppIfsc').value = p.ifsc || '';
+    document.getElementById('ppUpi').value = p.upi || '';
+  }
+  document.getElementById(id).style.display = 'flex';
+}
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function previewDepositImg(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => { depScreenshotData = ev.target.result; const img = document.getElementById('depImgPreview'); img.src = depScreenshotData; img.style.display = 'block'; };
+  reader.readAsDataURL(file);
+}
+
+function submitDepositRequest() {
+  const u = appState.users[activeUserId];
+  const minD = appState.config.minDeposit;
+  const amt = parseFloat(document.getElementById('depAmount').value);
+  const utr = document.getElementById('depUtr').value.trim();
+  const method = document.getElementById('depMethod').value;
+  if (!amt || amt < minD) return showToast(`Minimum deposit must be at least $${minD}!`, true);
+  if (!utr) return showToast('Please enter the UTR or Transaction Hash ID!', true);
+  if (!depScreenshotData) return showToast('Please upload a payment screenshot!', true);
+
+  const reqId = 'REQ-' + Math.floor(100 + Math.random() * 900);
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  appState.requests.unshift({
+    id: reqId, time: 'Today ' + nowStr, uid: activeUserId,
+    type: 'DEPOSIT', amount: amt, method, utr, screenshot: depScreenshotData, status: 'PENDING',
+    payoutSnapshot: null, feeDetails: null
+  });
+
+  const waMsg = `⚡ *Kite X Pro — New Deposit Request*
+• Request ID: ${reqId}
+• User: ${u.uid} (${u.name})
+• User Phone: ${u.phone}
+• Amount: $${amt.toFixed(2)}
+• Method: ${method}
+• UTR/Hash: ${utr}`;
+  sendMasterWhatsAppAlert(waMsg, true);
+
+  depScreenshotData = ''; document.getElementById('depImgPreview').style.display = 'none';
+  saveState(true); closeModal('depositModal'); renderUserDashboard();
+  showToast('Deposit request submitted & synced!');
+}
+
+function savePayoutProfile() {
+  const u = appState.users[activeUserId];
+  u.payout = {
+    holder: document.getElementById('ppHolder').value.trim(), bank: document.getElementById('ppBank').value.trim(),
+    acc: document.getElementById('ppAcc').value.trim(), ifsc: document.getElementById('ppIfsc').value.trim(),
+    upi: document.getElementById('ppUpi').value.trim()
+  };
+  saveState(true); closeModal('payoutProfileModal'); renderUserDashboard();
+  showToast('Your Bank & UPI details for INR payouts have been saved!');
+}
+
+function openWithdrawModal(type) {
+  const u = appState.users[activeUserId];
+  const lockDays = appState.config.lockDays;
+  const winTxt = getWithdrawalWindowText();
+
+  if (!isWithdrawalWindowOpen()) {
+    return showToast(`Withdrawals are only open from the ${winTxt} of every month!`, true);
+  }
+
+  if (type === 'principal') {
+    const elapsedDays = u.lockStart ? Math.floor((Date.now() - u.lockStart) / 86400000) : 0;
+    if (u.principal <= 0) return showToast('You do not have any principal balance.', true);
+    if (elapsedDays < lockDays) return showToast(`Principal is locked for ${lockDays} days! ${lockDays - elapsedDays} days remaining.`, true);
+  } else if (u.profit < 5) return showToast('Minimum $5 profit is required to withdraw.', true);
+
+  document.getElementById('wdType').value = type;
+  document.getElementById('withdrawModalTitle').textContent = type === 'profit'
+    ? `💸 Profit Withdrawal in INR (${winTxt})`
+    : `🔓 Principal Withdrawal in INR (${winTxt})`;
+  document.getElementById('wdAmount').value = type === 'profit' ? u.profit.toFixed(2) : u.principal.toFixed(2);
+  document.getElementById('wdHolder').value = u.payout.holder || '';
+  document.getElementById('wdBank').value = u.payout.bank || '';
+  document.getElementById('wdAcc').value = u.payout.acc || '';
+  document.getElementById('wdIfsc').value = u.payout.ifsc || '';
+  document.getElementById('wdUpi').value = u.payout.upi || '';
+  updateWithdrawFeePreview();
+  openModal('withdrawModal');
+}
+
+function updateWithdrawFeePreview() {
+  const amt = Math.max(0, parseFloat(document.getElementById('wdAmount').value) || 0);
+  const f = calculateWithdrawalFees(amt);
+  document.getElementById('wdPlatPctLbl').textContent = f.platPct;
+  document.getElementById('wdConvPctLbl').textContent = f.convPct;
+  document.getElementById('wdRateLbl').textContent = f.rate;
+  document.getElementById('wdGrossUsd').textContent = `$${f.grossUsd.toFixed(2)}`;
+  document.getElementById('wdPlatFeeUsd').textContent = `-$${f.platFeeUsd.toFixed(2)}`;
+  document.getElementById('wdConvFeeUsd').textContent = `-$${f.convFeeUsd.toFixed(2)}`;
+  document.getElementById('wdGrossInr').textContent = `₹${f.grossInr.toFixed(2)}`;
+  document.getElementById('wdTransFeeInr').textContent = `-₹${f.transInr.toFixed(2)}`;
+  document.getElementById('wdNetInr').textContent = `₹${f.netInr.toFixed(2)}`;
+}
+
+function submitWithdrawRequest() {
+  if (!isWithdrawalWindowOpen()) {
+    return showToast(`Withdrawals are only open from the ${getWithdrawalWindowText()} of every month!`, true);
+  }
+  const u = appState.users[activeUserId];
+  const type = document.getElementById('wdType').value;
+  const amt = parseFloat(document.getElementById('wdAmount').value);
+  const snap = {
+    holder: document.getElementById('wdHolder').value.trim(), bank: document.getElementById('wdBank').value.trim(),
+    acc: document.getElementById('wdAcc').value.trim(), ifsc: document.getElementById('wdIfsc').value.trim(),
+    upi: document.getElementById('wdUpi').value.trim()
+  };
+  if (!amt || amt < 5) return showToast('Minimum withdrawal amount is $5!', true);
+  if (!snap.upi && !snap.acc) return showToast('Please enter a UPI ID or Bank Account Number for INR transfer!', true);
+  if (type === 'profit' && amt > u.profit) return showToast('Amount cannot exceed available profit!', true);
+  if (type === 'principal' && amt > u.principal) return showToast('Amount cannot exceed unlocked principal!', true);
+
+  const feeDetails = calculateWithdrawalFees(amt);
+  if (feeDetails.netInr <= 0) return showToast('Withdrawal amount is too small after fees!', true);
+
+  u.payout = { ...u.payout, ...snap };
+  if (type === 'profit') u.profit = +(u.profit - amt).toFixed(2);
+  else u.principal = +(u.principal - amt).toFixed(2);
+
+  const reqId = 'REQ-' + Math.floor(100 + Math.random() * 900);
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const wdTypeLabel = type === 'profit' ? 'PROFIT WITHDRAW (INR)' : 'PRINCIPAL WITHDRAW (INR)';
+  appState.requests.unshift({
+    id: reqId, time: 'Today ' + nowStr, uid: u.uid,
+    type: wdTypeLabel,
+    amount: amt, method: snap.upi ? 'INR via UPI' : 'INR via Bank', utr: '-', screenshot: '',
+    status: 'PENDING', payoutSnapshot: snap, feeDetails
+  });
+
+  const waMsg = `💸 *Kite X Pro — New INR Withdrawal Request*
+• Request ID: ${reqId}
+• User: ${u.uid} (${u.name})
+• Type: ${wdTypeLabel}
+• Gross USD: $${amt.toFixed(2)}
+• Net INR Payable: ₹${feeDetails.netInr.toFixed(2)}
+• Payout To: ${snap.holder || u.name} | ${snap.upi || (snap.bank + ' ' + snap.acc + ' (' + snap.ifsc + ')')}`;
+  sendMasterWhatsAppAlert(waMsg, true);
+
+  saveState(true); closeModal('withdrawModal'); renderUserDashboard();
+  showToast(`INR Withdrawal Request (Net ₹${feeDetails.netInr}) submitted & synced!`);
+}
+
+// ==================== MASTER ADMIN ====================
+function switchMasterTab(tab) {
+  ['Users', 'Requests', 'History', 'Control', 'Whatsapp', 'Cloud'].forEach(t => {
+    document.getElementById('masterTab' + t).style.display = (t.toLowerCase() === tab) ? 'block' : 'none';
+    document.getElementById('mTab' + t).classList.toggle('active', t.toLowerCase() === tab);
+  });
+  renderMasterDashboard();
+}
+
+function toggleUserAlgoByMaster(uid) {
+  const u = appState.users[uid];
+  if (!u) return;
+  u.algoOn = !u.algoOn;
+  saveState(true);
+  renderMasterDashboard();
+  showToast(`${uid} Auto-Trader turned ${u.algoOn ? 'ON' : 'OFF'}`);
+}
+
+function resendRequestToMasterWa(reqId) {
+  const r = appState.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const u = appState.users[r.uid] || { name: r.uid, phone: '-' };
+  let msg = '';
+  if (r.type === 'DEPOSIT') {
+    msg = `⚡ *Kite X Pro — Deposit Request*
+• ID: ${r.id} | User: ${r.uid} (${u.name})
+• Amount: $${r.amount.toFixed(2)} | UTR: ${r.utr} | Status: ${r.status}`;
+  } else {
+    const p = r.payoutSnapshot || {};
+    const fd = r.feeDetails || calculateWithdrawalFees(r.amount);
+    msg = `💸 *Kite X Pro — INR Withdrawal*
+• ID: ${r.id} | User: ${r.uid} (${u.name})
+• Gross: $${r.amount.toFixed(2)} → Net INR: ₹${fd.netInr.toFixed(2)}
+• Pay To: ${p.holder || u.name} | ${p.upi || (p.bank + ' ' + p.acc)} | Status: ${r.status}`;
+  }
+  sendMasterWhatsAppAlert(msg, true);
+  saveState(true);
+  renderMasterDashboard();
+}
+
+function renderMasterDashboard() {
+  const usersArr = Object.values(appState.users);
+  const cfg = appState.config;
+  document.getElementById('mCreditUid').innerHTML = usersArr.map(u => `<option value="${u.uid}">${u.uid} — ${u.name}</option>`).join('');
+  document.getElementById('replyUidSelect').innerHTML = usersArr.map(u => `<option value="${u.uid}">${u.uid}</option>`).join('');
+  document.getElementById('waHeaderNum').textContent = cfg.masterWhatsapp || '8980037922';
+
+  const pendingReqs = appState.requests.filter(r => r.status === 'PENDING');
+  document.getElementById('pendingBadge').textContent = pendingReqs.length;
+
+  document.getElementById('masterUsersTable').innerHTML = usersArr.map(u => {
+    const rem = u.principal > 0 ? Math.max(0, cfg.lockDays - Math.floor((Date.now() - u.lockStart) / 86400000)) : 0;
+    const payInfo = u.payout.upi || (u.payout.acc ? `${u.payout.bank} (${u.payout.acc})` : '<span class="muted">Not Set</span>');
+    return `<tr><td><b>${u.uid}</b><br><span class="muted">${u.name}</span></td><td class="mono">${u.phone}</td>
+      <td class="mono gold">$${u.principal.toFixed(2)}</td><td>${u.principal > 0 ? `<span class="badge badge-gold">${rem}d left</span>` : '-'}</td>
+      <td class="mono green">$${u.profit.toFixed(2)}</td><td style="font-size:11px;">${payInfo}</td>
+      <td><button class="btn-dark" style="padding:3px 8px; font-size:11px;" onclick="toggleUserAlgoByMaster('${u.uid}')">${u.algoOn ? '<span class="green">● ON</span>' : '<span class="red">● OFF</span>'}</button></td>
+      <td><button class="btn-primary" style="width:auto; padding:5px 10px;" onclick="openMirrorView('${u.uid}')">👁️ Live View</button></td></tr>`;
+  }).join('');
+
+  document.getElementById('masterRequestsTable').innerHTML = pendingReqs.length ? pendingReqs.map(r => {
+    const isDep = r.type === 'DEPOSIT';
+    const fd = r.feeDetails;
+    const feeCol = isDep
+      ? `<span class="muted">Credit $${r.amount}</span>`
+      : (fd ? `<b class="green mono">₹${fd.netInr.toFixed(2)}</b><br><span class="muted" style="font-size:10px;">Fees: $${(fd.platFeeUsd+fd.convFeeUsd).toFixed(2)} + ₹${fd.transInr}</span>` : '-');
+    const detail = isDep ? `UTR: <b class="mono">${r.utr}</b>` : (r.payoutSnapshot ? `${r.payoutSnapshot.holder} | <b class="gold">${r.payoutSnapshot.upi || r.payoutSnapshot.acc}</b>` : '');
+    const proofBtn = `<button class="btn-dark" style="padding:4px 8px;" onclick="inspectRequest('${r.id}')">${isDep ? '🖼️ Screenshot' : '💳 INR QR'}</button>
+      <button class="btn-dark" style="padding:4px 7px; color:var(--green);" onclick="resendRequestToMasterWa('${r.id}')" title="Open in WhatsApp">📲 WA</button>`;
+    const actions = `<button class="btn-green" style="padding:4px 8px;" onclick="processRequest('${r.id}','APPROVED')">✅ Approve</button>
+       <button class="btn-red" style="padding:4px 8px;" onclick="processRequest('${r.id}','REJECTED')">✕</button>`;
+    return `<tr><td class="muted">${r.time}</td><td><b>${r.uid}</b></td><td><span class="badge ${isDep?'badge-blue':'badge-gold'}">${r.type}</span></td>
+      <td class="mono"><b>$${r.amount.toFixed(2)}</b></td><td>${feeCol}</td><td style="font-size:11px;">${detail}</td><td>${proofBtn}</td><td>${actions}</td></tr>`;
+  }).join('') : '<tr><td colspan="8" class="muted" style="padding:14px;">No pending deposit or withdrawal requests right now.</td></tr>';
+
+  const filterVal = (document.getElementById('mHistFilter') && document.getElementById('mHistFilter').value) || 'ALL';
+  const filteredReqs = appState.requests.filter(r => {
+    if (filterVal === 'DEPOSIT') return r.type === 'DEPOSIT';
+    if (filterVal === 'WITHDRAW') return r.type !== 'DEPOSIT';
+    if (filterVal === 'APPROVED') return r.status === 'APPROVED';
+    if (filterVal === 'PENDING') return r.status === 'PENDING';
+    if (filterVal === 'REJECTED') return r.status === 'REJECTED';
+    return true;
+  });
+
+  document.getElementById('masterHistoryTable').innerHTML = filteredReqs.length ? filteredReqs.map(r => {
+    const isDep = r.type === 'DEPOSIT';
+    const fd = r.feeDetails;
+    const feeStr = fd ? `Plat: $${fd.platFeeUsd} | Conv: $${fd.convFeeUsd} | Bank: ₹${fd.transInr}` : 'No Fee';
+    const netInrStr = fd ? `<b class="green mono">₹${fd.netInr.toFixed(2)}</b>` : '-';
+    const refStr = isDep ? `UTR: ${r.utr}` : (r.payoutSnapshot ? `${r.payoutSnapshot.holder} (${r.payoutSnapshot.upi || r.payoutSnapshot.acc})` : '-');
+    return `<tr>
+      <td class="mono">${r.id}</td>
+      <td class="muted">${r.time}</td>
+      <td><b>${r.uid}</b></td>
+      <td><span class="badge ${isDep?'badge-blue':'badge-gold'}">${r.type}</span></td>
+      <td class="mono">$${r.amount.toFixed(2)}</td>
+      <td style="font-size:11px;" class="muted">${feeStr}</td>
+      <td>${netInrStr}</td>
+      <td style="font-size:11px;">${refStr}</td>
+      <td><span class="badge ${r.status==='APPROVED'?'badge-green':r.status==='REJECTED'?'badge-red':'badge-gold'}">${r.status}</span></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="9" class="muted">No matching history records found.</td></tr>';
+
+  document.getElementById('cfgMasterWa').value = cfg.masterWhatsapp || '8980037922';
+  document.getElementById('cfgUpi').value = cfg.upi;
+  document.getElementById('cfgUsdt').value = cfg.usdt;
+  document.getElementById('cfgMinDep').value = cfg.minDeposit;
+  document.getElementById('cfgLockDays').value = cfg.lockDays;
+  document.getElementById('cfgInrRate').value = cfg.inrRate;
+  document.getElementById('cfgWdStartDay').value = cfg.wdStartDay || 1;
+  document.getElementById('cfgWdEndDay').value = cfg.wdEndDay || 7;
+  document.getElementById('cfgPlatformFee').value = cfg.platformFeePct;
+  document.getElementById('cfgConvertFee').value = cfg.convertFeePct;
+  document.getElementById('cfgTransferFee').value = cfg.transferFeeInr;
+  document.getElementById('cfgNotice').value = cfg.notice || '';
+  document.getElementById('cfgAllowDep').value = String(cfg.allowDeposit);
+
+  document.getElementById('customFaqList').innerHTML = appState.faqs.map((f, i) => `
+    <div style="padding:6px 8px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+      <div><b>${f.q}</b> <span class="muted">(${f.k})</span></div>
+      <button class="btn-red" style="padding:2px 6px; font-size:11px;" onclick="deleteFaq(${i})">✕</button>
+    </div>
+  `).join('');
+
+  document.getElementById('whatsappLogsList').innerHTML = appState.whatsappLogs.map(w => `
+    <div style="background:var(--panel2); padding:9px; border-radius:8px; margin-bottom:8px; border-left:3px solid var(--green);">
+      <div style="display:flex; justify-content:space-between; font-size:11px;"><b class="green">📲 ${w.header}</b><span class="muted">${w.time}</span></div>
+      <div style="font-size:11px;" class="muted">To: ${w.to}</div>
+      <div style="margin-top:4px; font-size:12px; white-space:pre-line;">${w.text}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('masterChatInbox').innerHTML = appState.chats.map(c => `
+    <div style="padding:6px 8px; border-bottom:1px solid var(--border); font-size:12px;">
+      <span class="badge badge-blue">${c.uid}</span> <b>${c.sender==='user'?'User':'Support'}:</b> ${c.text}
+    </div>
+  `).join('');
+
+  updateShareUrlBox();
+  document.getElementById('supaUrlInput').value = sanitizeSupaUrl(appState.cloud.url || DEFAULT_SUPA_URL);
+  document.getElementById('supaKeyInput').value = sanitizeSupaKey(appState.cloud.key || DEFAULT_SUPA_KEY);
+  updateCloudBadge();
+}
+
+function saveMasterLiveSettings() {
+  appState.config.masterWhatsapp = document.getElementById('cfgMasterWa').value.trim() || '8980037922';
+  appState.config.upi = document.getElementById('cfgUpi').value.trim() || 'kitexpro.pay@upi';
+  appState.config.usdt = document.getElementById('cfgUsdt').value.trim();
+  appState.config.minDeposit = Math.max(10, parseFloat(document.getElementById('cfgMinDep').value) || 100);
+  appState.config.lockDays = Math.max(1, parseInt(document.getElementById('cfgLockDays').value) || 90);
+  appState.config.inrRate = Math.max(1, parseFloat(document.getElementById('cfgInrRate').value) || 85);
+  appState.config.wdStartDay = Math.min(31, Math.max(1, parseInt(document.getElementById('cfgWdStartDay').value) || 1));
+  appState.config.wdEndDay = Math.min(31, Math.max(1, parseInt(document.getElementById('cfgWdEndDay').value) || 7));
+  appState.config.platformFeePct = Math.max(0, parseFloat(document.getElementById('cfgPlatformFee').value) || 0);
+  appState.config.convertFeePct = Math.max(0, parseFloat(document.getElementById('cfgConvertFee').value) || 0);
+  appState.config.transferFeeInr = Math.max(0, parseFloat(document.getElementById('cfgTransferFee').value) || 0);
+  appState.config.notice = document.getElementById('cfgNotice').value.trim();
+  appState.config.allowDeposit = document.getElementById('cfgAllowDep').value === 'true';
+  const np = document.getElementById('cfgNewPin').value.trim();
+  if (np) { appState.config.masterPin = np; document.getElementById('cfgNewPin').value = ''; }
+
+  saveState(true);
+  renderAll();
+  showToast('Settings & withdrawal dates saved and synced live!');
+}
+
+function addCustomFaq() {
+  const q = document.getElementById('newFaqQ').value.trim();
+  const k = document.getElementById('newFaqK').value.trim().toLowerCase();
+  const a = document.getElementById('newFaqA').value.trim();
+  if (!q || !a) return showToast('Please enter both question and answer!', true);
+  appState.faqs.push({ q, k: k || q.toLowerCase(), a });
+  document.getElementById('newFaqQ').value = ''; document.getElementById('newFaqK').value = ''; document.getElementById('newFaqA').value = '';
+  saveState(true); renderMasterDashboard(); renderFaqChips();
+  showToast('New FAQ added to chat box!');
+}
+
+function deleteFaq(idx) {
+  appState.faqs.splice(idx, 1); saveState(true); renderMasterDashboard(); renderFaqChips();
+}
+
+function masterDirectCredit() {
+  const uid = document.getElementById('mCreditUid').value;
+  const amt = parseFloat(document.getElementById('mCreditAmount').value);
+  const note = document.getElementById('mCreditNote').value.trim() || 'Verified Direct Deposit';
+  if (!amt || amt <= 0) return showToast('Enter a valid amount!', true);
+  const u = appState.users[uid];
+  u.principal = +(u.principal + amt).toFixed(2);
+  if (!u.lockStart) u.lockStart = Date.now();
+  u.algoOn = true;
+
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  appState.requests.unshift({
+    id: 'REQ-' + Math.floor(100 + Math.random() * 900), time: 'Today ' + nowStr, uid,
+    type: 'DEPOSIT', amount: amt, method: 'Direct Credit', utr: note, screenshot: '', status: 'APPROVED',
+    payoutSnapshot: null, feeDetails: null
+  });
+  appState.whatsappLogs.unshift({
+    time: 'Today ' + nowStr, header: 'Kite X Pro', to: `${u.name} (${u.phone})`,
+    text: `$${amt} has been credited to your ${uid} account and your ${appState.config.lockDays}-day lock & auto-trading are now active.`
+  });
+  saveState(true); renderMasterDashboard();
+  showToast(`Credited $${amt} to ${uid} and synced!`);
+}
+
+function inspectRequest(reqId) {
+  const r = appState.requests.find(x => x.id === reqId); if (!r) return;
+  const body = document.getElementById('inspectBody');
+  if (r.type === 'DEPOSIT') {
+    document.getElementById('inspectTitle').textContent = `📸 Deposit Screenshot (${r.uid})`;
+    body.innerHTML = `<p><b>Amount:</b> $${r.amount} | <b>UTR:</b> <span class="mono gold">${r.utr}</span></p>
+      <div style="margin:10px 0; text-align:center;">${r.screenshot ? `<img src="${r.screenshot}" style="max-width:100%; max-height:320px; border-radius:8px;">` : '<div class="muted" style="padding:20px; background:var(--panel2); border-radius:8px;">Demo Request</div>'}</div>
+      ${r.status==='PENDING' ? `<button class="btn-green" style="width:100%;" onclick="processRequest('${r.id}','APPROVED'); closeModal('masterInspectModal');">✅ Verify & Approve</button>` : ''}`;
+  } else {
+    const p = r.payoutSnapshot || {};
+    const fd = r.feeDetails || calculateWithdrawalFees(r.amount);
+    const upiUri = encodeURIComponent(`upi://pay?pa=${p.upi||'demo@upi'}&pn=${p.holder||'User'}&am=${fd.netInr.toFixed(2)}&cu=INR`);
+    document.getElementById('inspectTitle').textContent = `💳 Easy-Payout INR (${r.uid})`;
+    body.innerHTML = `<div style="background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:10px;">
+        <div><b>Account Holder:</b> ${p.holder || '-'}</div>
+        <div><b>Bank & A/c:</b> ${p.bank || '-'} — <span class="mono gold">${p.acc || '-'}</span></div>
+        <div><b>IFSC:</b> <span class="mono">${p.ifsc || '-'}</span></div>
+        <div><b>UPI ID:</b> <span class="mono green">${p.upi || '-'}</span> <button class="btn-dark" style="padding:2px 6px; font-size:11px;" onclick="navigator.clipboard.writeText('${p.upi||''}'); showToast('UPI ID copied!')">Copy</button></div>
+        <hr style="border:0; border-top:1px solid var(--border); margin:8px 0;">
+        <div><b>Gross Request:</b> $${fd.grossUsd.toFixed(2)}</div>
+        <div class="muted">Platform Fee (${fd.platPct}%): -$${fd.platFeeUsd.toFixed(2)} | Convert Fee (${fd.convPct}%): -$${fd.convFeeUsd.toFixed(2)}</div>
+        <div class="muted">Bank/UPI Transfer Fee: -₹${fd.transInr.toFixed(2)}</div>
+        <div style="margin-top:6px;"><b>Net INR to Pay:</b> <b class="green mono" style="font-size:15px;">₹${fd.netInr.toFixed(2)}</b></div>
+      </div>
+      ${p.upi ? `<div style="text-align:center; margin-bottom:10px;"><img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${upiUri}" style="border-radius:8px; border:4px solid #fff;"></div>` : ''}
+      ${r.status==='PENDING' ? `<button class="btn-green" style="width:100%;" onclick="processRequest('${r.id}','APPROVED'); closeModal('masterInspectModal');">✅ INR Paid — Approve</button>` : ''}`;
+  }
+  openModal('masterInspectModal');
+}
+
+function processRequest(reqId, newStatus) {
+  const r = appState.requests.find(x => x.id === reqId);
+  if (!r || r.status !== 'PENDING') return;
+  r.status = newStatus;
+  const u = appState.users[r.uid];
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (newStatus === 'APPROVED') {
+    if (r.type === 'DEPOSIT') {
+      u.principal = +(u.principal + r.amount).toFixed(2);
+      if (!u.lockStart) u.lockStart = Date.now();
+      u.algoOn = true;
+      appState.whatsappLogs.unshift({
+        time: 'Today ' + nowStr, header: 'Kite X Pro', to: `${u.name} (${u.phone})`,
+        text: `Your $${r.amount} deposit has been approved! Principal is locked for ${appState.config.lockDays} days.`
+      });
+    } else {
+      const netInr = r.feeDetails ? r.feeDetails.netInr.toFixed(2) : Math.round(r.amount * appState.config.inrRate);
+      appState.whatsappLogs.unshift({
+        time: 'Today ' + nowStr, header: 'Kite X Pro', to: `${u.name} (${u.phone})`,
+        text: `Your $${r.amount} withdrawal has been approved! Net ₹${netInr} (after fees) will be credited to your Bank/UPI within 24–48 hours.`
+      });
+    }
+  } else if (newStatus === 'REJECTED' && r.type !== 'DEPOSIT') {
+    if (r.type.includes('PROFIT')) u.profit = +(u.profit + r.amount).toFixed(2);
+    else u.principal = +(u.principal + r.amount).toFixed(2);
+  }
+  saveState(true); renderMasterDashboard();
+  showToast(`Request marked as ${newStatus} & synced!`);
+}
+
+async function saveCloudConfig() {
+  const cleanUrl = sanitizeSupaUrl(document.getElementById('supaUrlInput').value);
+  const cleanKey = sanitizeSupaKey(document.getElementById('supaKeyInput').value);
+  if (!cleanUrl || !cleanKey) return showToast('Enter both Project URL and Key!', true);
+  document.getElementById('supaUrlInput').value = cleanUrl;
+  document.getElementById('supaKeyInput').value = cleanKey;
+  appState.cloud.url = cleanUrl;
+  appState.cloud.key = cleanKey;
+  saveState(false);
+  const pulled = await loadFromSupabase(true);
+  const pushed = await syncToSupabase(true);
+  if (pulled || pushed) {
+    showToast('Supabase Cloud Sync connected ✓');
+  }
+  renderMasterDashboard();
+}
+
+function exportBackupJson() {
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'kitex-pro-backup.json'; a.click();
+}
+
+// ==================== CHAT & FAQ ====================
+function toggleChatBox() {
+  const box = document.getElementById('chatBox');
+  box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+  renderFaqChips(); renderChatMessages();
+}
+
+function renderFaqChips() {
+  const el = document.getElementById('faqChipsBar'); if (!el) return;
+  el.innerHTML = appState.faqs.map(f => `<button class="chip" onclick="askFaq('${f.q.replace(/'/g,"")}')">${f.q}</button>`).join('');
+}
+
+function renderChatMessages() {
+  const uid = activeUserId || 'UID-101';
+  const msgs = appState.chats.filter(c => c.uid === uid);
+  const el = document.getElementById('chatMsgs'); if (!el) return;
+  el.innerHTML = msgs.map(m => `<div class="msg ${m.sender==='user'?'user':'bot'}">${m.text}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+function askFaq(q) { document.getElementById('chatInput').value = q; sendUserChat(); }
+
+function sendUserChat() {
+  const inp = document.getElementById('chatInput');
+  const txt = inp.value.trim(); if (!txt) return;
+  const uid = activeUserId || 'UID-101';
+  appState.chats.push({ uid, sender: 'user', text: txt });
+  inp.value = '';
+
+  const low = txt.toLowerCase();
+  const matched = appState.faqs.find(f => low.includes(f.k.toLowerCase()) || low.includes(f.q.toLowerCase()));
+  const ans = matched ? matched.a : 'Kite X Pro Support: Your message has been received by our support team. We will reply shortly.';
+  appState.chats.push({ uid, sender: 'bot', text: ans });
+  saveState(true); renderChatMessages();
+}
+
+function sendMasterReply() {
+  const uid = document.getElementById('replyUidSelect').value;
+  const txt = document.getElementById('masterReplyInput').value.trim(); if (!txt) return;
+  appState.chats.push({ uid, sender: 'bot', text: '💬 Support Desk: ' + txt });
+  document.getElementById('masterReplyInput').value = '';
+  saveState(true); renderMasterDashboard();
+  showToast('Reply sent to ' + uid + '!');
+}
+
+// ==================== CHART & AUTO-ALGO ====================
+function initCandles() {
+  const coin = COINS.find(c => c.sym === selectedCoin) || COINS[0];
+  let p = coin.price; candles = [];
+  for (let i = 0; i < 42; i++) {
+    const open = p;
+    const close = +(open * (1 + (Math.random() - 0.49) * 0.008)).toFixed(coin.price < 0.001 ? 6 : (coin.price < 10 ? 4 : 2));
+    candles.push({ open, close, high: Math.max(open, close) * 1.002, low: Math.min(open, close) * 0.998 });
+    p = close;
+  }
+}
+
+function drawChart() {
+  const canvas = document.getElementById('chartCanvas');
+  if (!canvas || !candles.length) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const coin = COINS.find(c => c.sym === selectedCoin) || COINS[0];
+  document.getElementById('chartPairTitle').textContent = coin.sym + '/USDT';
+  const priceEl = document.getElementById('chartLivePrice');
+  priceEl.textContent = '$' + formatCoinPrice(coin.price);
+  priceEl.className = `mono ${coin.chg >= 0 ? 'green' : 'red'}`;
+  priceEl.style.fontSize = '15px';
+  priceEl.style.fontWeight = '700';
+  priceEl.style.marginLeft = '8px';
+
+  let minP = Infinity, maxP = -Infinity;
+  candles.forEach(c => { if (c.low < minP) minP = c.low; if (c.high > maxP) maxP = c.high; });
+  const pad = (maxP - minP) * 0.12 || (minP * 0.01) || 1; minP -= pad; maxP += pad;
+  const toY = v => h - ((v - minP) / (maxP - minP)) * (h - 24) - 12;
+  const step = w / candles.length;
+
+  candles.forEach((c, idx) => {
+    const x = idx * step + step * 0.2, cw = Math.max(4, step * 0.6), isUp = c.close >= c.open;
+    ctx.strokeStyle = isUp ? '#0ecb81' : '#f6465d'; ctx.fillStyle = isUp ? '#0ecb81' : '#f6465d';
+    ctx.beginPath(); ctx.moveTo(x + cw / 2, toY(c.high)); ctx.lineTo(x + cw / 2, toY(c.low)); ctx.stroke();
+    ctx.fillRect(x, toY(Math.max(c.open, c.close)), cw, Math.max(2, toY(Math.min(c.open, c.close)) - toY(Math.max(c.open, c.close))));
+  });
+}
+
+let pollCounter = 0;
+
+setInterval(async () => {
+  pollCounter++;
+  if (pollCounter % 2 === 0) {
+    await loadFromSupabase(false);
+  }
+  fetchLiveCoinRates();
+  COINS.forEach(c => {
+    if (liveFeedConnected) return;
+    const delta = (Math.random() - 0.485) * 0.004;
+    const nextP = c.price * (1 + delta);
+    c.price = nextP < 0.001 ? +nextP.toFixed(6) : (nextP < 10 ? +nextP.toFixed(4) : +nextP.toFixed(2));
+    c.chg = +(c.chg + delta * 40).toFixed(2);
+  });
+  if (candles.length) {
+    const activeC = COINS.find(c => c.sym === selectedCoin) || COINS[0];
+    const last = candles[candles.length - 1];
+    last.close = activeC.price;
+    if (activeC.price > last.high) last.high = activeC.price;
+    if (activeC.price < last.low) last.low = activeC.price;
+    if (Math.random() < 0.25) { candles.shift(); candles.push({ open: activeC.price, close: activeC.price, high: activeC.price, low: activeC.price }); }
+  }
+  let stateChangedByAlgo = false;
+  Object.values(appState.users).forEach(u => {
+    if (!u.algoOn || u.principal < appState.config.minDeposit) return;
+    for (let i = u.positions.length - 1; i >= 0; i--) {
+      const pos = u.positions[i], coin = COINS.find(c => c.sym === pos.sym);
+      if (!coin) continue;
+      if (coin.price > pos.peak) pos.peak = coin.price;
+      const gainPct = ((coin.price - pos.entry) / pos.entry) * 100;
+      if (gainPct >= 0.45) pos.locked = true;
+      if (gainPct >= 1.1 || (pos.locked && coin.price <= pos.peak * 0.997)) {
+        const netPnl = +((coin.price - pos.entry) * pos.qty * 0.9996).toFixed(2);
+        u.profit = +(Math.max(0, u.profit + netPnl)).toFixed(2);
+        u.totalTrades += 1; if (netPnl > 0) u.wins += 1;
+        u.history.unshift({
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          sym: pos.sym,
+          side: 'BUY→SELL',
+          pnl: netPnl,
+          note: pos.locked ? '🔒 Trailing Profit-Lock' : '🎯 Auto TP/Guard'
+        });
+        if (u.history.length > 50) u.history.pop();
+        u.positions.splice(i, 1);
+        stateChangedByAlgo = true;
+      }
+    }
+    if (u.positions.length < 2 && Math.random() < 0.12) {
+      const pick = COINS[Math.floor(Math.random() * 15)];
+      const alloc = Math.min(u.principal * 0.25, 100);
+      const qty = +(alloc / pick.price).toFixed(4);
+      if (qty > 0) {
+        u.positions.push({
+          id: 'POS-' + Math.floor(100 + Math.random() * 900),
+          sym: pick.sym,
+          entry: pick.price,
+          qty,
+          peak: pick.price,
+          locked: false
+        });
+        stateChangedByAlgo = true;
+      }
+    }
+  });
+  saveState(stateChangedByAlgo && pollCounter % 5 === 0);
+  if ((sessionRole || isMirrorMode) && !isUserEditing()) {
+    updatePulseBar();
+    if (document.getElementById('userView').style.display === 'block') {
+      renderWatchlist();
+      drawChart();
+      renderUserBottomTable();
+      const u = appState.users[activeUserId];
+      if (u) {
+        document.getElementById('uProfit').textContent = '$' + u.profit.toFixed(2);
+        document.getElementById('uProfitInrSub').textContent = `≈ ₹${(u.profit * appState.config.inrRate).toFixed(2)} (Withdraw ${getWithdrawalWindowText()} of month)`;
+        const wr = u.totalTrades ? Math.round((u.wins / u.totalTrades) * 100) : 0;
+        document.getElementById('uTradeStats').textContent = `${u.totalTrades} Trades (${wr}% Win)`;
+        document.getElementById('uActivePosCount').textContent = `Active Positions: ${u.positions.length} / 2`;
+      }
+    }
+  }
+}, 3000);
+</script>
+</body>
+</html>
