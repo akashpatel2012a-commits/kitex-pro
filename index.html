@@ -200,7 +200,6 @@
         <button class="btn-dark" id="withdrawPrincipalBtn" onclick="openWithdrawModal('principal')">🔒 Withdraw Principal in INR (1st–7th)</button>
         <button class="btn-dark" onclick="openModal('payoutProfileModal')">🏦 Bank & UPI Setup</button>
         <button class="btn-dark" id="userKycBtn" onclick="openModal('kycModal')">🪪 KYC Setup</button>
-        <button class="btn-primary" style="width:auto;" id="userReferBtn" onclick="openModal('referEarnModal')">🎁 Refer & Earn ($5)</button>
         <button class="btn-green" style="width:auto;" id="userDirectWaReferBtn" onclick="shareReferralOnWhatsApp()">📲 WhatsApp Refer</button>
       </div>
       <div class="muted" style="font-size:12px;">Support Desk: <b class="green">Kite X Pro Official</b></div>
@@ -673,7 +672,7 @@ const STORAGE_KEY = 'KITEX_PRO_STATE_LIVE_V67';
 const SYNC_CHANNEL_NAME = 'KITEX_PRO_LIVE_SYNC_V67';
 const DEFAULT_SUPA_URL = 'https://sfxbpjxhkabfgvewidht.supabase.co';
 const DEFAULT_SUPA_KEY = 'sb_publishable_Uj6RNk0yJPrdCMeiiiQoOQ___ZiUO0Z';
-const DEFAULT_HOSTED_URL = 'https://tangerine-dieffenbachia-073b9b.netlify.app';
+const DEFAULT_HOSTED_URL = 'https://cutt.ly/iyKXbgSU';
 
 const COINS = [
   { sym: 'BTC', price: 96420, chg: 1.85 },
@@ -1072,28 +1071,10 @@ function sanitizeRefSlug(raw) {
 }
 
 function getEffectiveShareUrl(refIdentifier = '') {
-  let base = (appState.cloud && appState.cloud.hostedUrl) || DEFAULT_HOSTED_URL;
-  if (base.includes('akashpatel2012a')) base = DEFAULT_HOSTED_URL;
-  try {
-    const loc = window.location.href;
-    if (loc.startsWith('http://') || loc.startsWith('https://')) {
-      const u = new URL(loc);
-      u.searchParams.delete('admin');
-      u.hash = '';
-      const cand = u.origin + u.pathname;
-      if (!cand.includes('akashpatel2012a')) base = cand;
-    }
-  } catch (e) {}
-  try {
-    const out = new URL(base);
-    out.searchParams.set('mode', 'user');
-    const slug = sanitizeRefSlug(refIdentifier);
-    if (slug) out.searchParams.set('ref', slug);
-    return out.toString();
-  } catch (e) {
-    const refPart = refIdentifier ? `&ref=${encodeURIComponent(refIdentifier)}` : '';
-    return base + (base.includes('?') ? '&' : '?') + 'mode=user' + refPart;
-  }
+  const base = 'https://cutt.ly/iyKXbgSU';
+  const cleanRef = String(refIdentifier || '').trim();
+  if (!cleanRef) return base;
+  return base + (base.includes('?') ? '&' : '?') + 'ref=' + encodeURIComponent(cleanRef);
 }
 
 function updateShareUrlBox() {
@@ -1380,6 +1361,7 @@ function refreshLoginDropdown() {
 }
 try {
   refreshLoginDropdown();
+  applyInitialRefFromUrl();
   checkUrlAdminParam();
   loadFromSupabase(false);
 } catch (initErr) {
@@ -1447,7 +1429,8 @@ function loginAsUser() {
     if (userPinVal.length !== 4) {
       return showToast('Please set a 4-digit numeric PIN for your account.', true);
     }
-    const referredByVal = (document.getElementById('regRefBy') && document.getElementById('regRefBy').value.trim()) || '';
+    const rawRefInput = (document.getElementById('regRefBy') && document.getElementById('regRefBy').value.trim()) || getUrlRefParam() || '';
+    const referredByVal = resolveReferrerUid(rawRefInput);
     appState.users[newUid] = {
       uid: newUid, name, phone, pin: userPinVal, referredBy: referredByVal, claimedReferrals: [],
       principal: 0, lockStart: 0, profit: 0,
@@ -1456,6 +1439,16 @@ function loginAsUser() {
       payout: { holder: name, bank: '', acc: '', ifsc: '', upi: '' },
       positions: [], history: []
     };
+    if (referredByVal) {
+      const nowRegTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const refOwner = appState.users[referredByVal];
+      appState.whatsappLogs.unshift({
+        time: 'Today ' + nowRegTime,
+        header: 'Referral New User',
+        to: '+91 ' + (appState.config.masterWhatsapp || '8980037922'),
+        text: `New User Registered via Referral: ${newUid} (${name}, ${phone}) | Referrer ID: ${referredByVal}${refOwner ? ' (' + refOwner.name + ')' : ''}`
+      });
+    }
     activeUserId = newUid;
     setBoundUserUid(newUid);
     saveState(true);
@@ -1919,7 +1912,9 @@ async function submitDepositRequest() {
     showToast('Deposit request submitted & synced to Master Panel!');
   } else {
     showToast('Deposit saved locally; retrying cloud sync...', true);
-    setTimeout(() => { syncToSupabase(false, true); }, 1500);
+    setTimeout(async () => {
+      await syncToSupabase(false, true);
+    }, 1200);
   }
 }
 
@@ -2591,8 +2586,8 @@ function applyInitialRefFromUrl() {
 }
 
 function buildUserReferralLink(u) {
-  const refSlug = sanitizeRefSlug(u.uid || u.name || 'user');
-  return getEffectiveShareUrl(refSlug);
+  const refId = (u && (u.uid || u.name)) ? String(u.uid || u.name).trim() : '';
+  return getEffectiveShareUrl(refId);
 }
 
 function populateReferEarnModal() {
