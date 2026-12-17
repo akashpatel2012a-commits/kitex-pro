@@ -1378,9 +1378,13 @@ function refreshLoginDropdown() {
   document.getElementById('loginWdWindowTag').textContent = `${getWithdrawalWindowText()} Monthly`;
   document.getElementById('loginLockRuleTag').textContent = `🔒 ${appState.config.lockDays}-Day Lock + INR Payouts`;
 }
-refreshLoginDropdown();
-checkUrlAdminParam();
-loadFromSupabase(false);
+try {
+  refreshLoginDropdown();
+  checkUrlAdminParam();
+  loadFromSupabase(false);
+} catch (initErr) {
+  console.error('Init error:', initErr);
+}
 setInterval(() => {
   if (!sessionRole && !isMirrorMode && appState.cloud && appState.cloud.url && appState.cloud.key) {
     loadFromSupabase(false);
@@ -1864,7 +1868,7 @@ function compressImageDataUrl(rawDataUrl, maxWidth = 800, quality = 0.62) {
   });
 }
 
-function previewDepositImg(e) {
+async function previewDepositImg(e) {
   const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = async ev => {
@@ -1876,7 +1880,7 @@ function previewDepositImg(e) {
   reader.readAsDataURL(file);
 }
 
-function submitDepositRequest() {
+async function submitDepositRequest() {
   const u = appState.users[activeUserId];
   const minD = appState.config.minDeposit;
   const amt = parseFloat(document.getElementById('depAmount').value);
