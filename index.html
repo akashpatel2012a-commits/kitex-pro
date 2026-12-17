@@ -94,7 +94,7 @@
   <div class="login-box">
     <div class="brand-title" onclick="handleSecretBrandTap()" title="Kite X Pro">
       <span style="color:var(--gold);">⚡ Kite X Pro</span>
-      <span class="badge badge-green">LIVE v6.2</span>
+      <span class="badge badge-green">LIVE v6.7</span>
     </div>
     <p class="muted" style="margin-top:4px; margin-bottom:16px;">AI Crypto Auto-Trading & Smart Profit Terminal</p>
 
@@ -114,7 +114,15 @@
           <label>Forgot UID? Enter Mobile Number or Full Name / UID</label>
           <input id="oldAccountLookupInput" placeholder="e.g. +91 9876543210, Name or UID-105" oninput="resolveOldAccountMatch()">
         </div>
-        <div id="oldAccountMatchedBadge" style="font-size:12px;" class="muted">Enter your registered 10-digit mobile number, name, or UID to recover your account.</div>
+        <div id="oldAccountMatchedBadge" style="font-size:12px; margin-bottom:6px;" class="muted">Enter your registered 10-digit mobile number, name, or UID to recover your account.</div>
+        <div class="form-group" style="margin-bottom:6px;">
+          <label>Enter Your 4-Digit Account PIN / Password</label>
+          <input id="oldAccountPinInput" type="password" inputmode="numeric" maxlength="4" class="mono" placeholder="4-digit PIN (if set)">
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="muted" style="font-size:11px;">Forgot PIN/Password?</span>
+          <button type="button" class="btn-dark" style="padding:4px 8px; font-size:11px; color:var(--gold);" onclick="requestForgotPasswordReset()">📩 Request Reset from Manager</button>
+        </div>
       </div>
       <div id="accountSelectGroup" class="form-group">
         <label>Select Account or Register New ID</label>
@@ -122,7 +130,9 @@
       </div>
       <div id="newUserBox" style="display:none; background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:12px;">
         <div class="form-group"><label>Full Name</label><input id="regName" placeholder="Enter your full name"></div>
-        <div class="form-group" style="margin-bottom:0;"><label>WhatsApp Mobile Number</label><input id="regPhone" placeholder="+91 9876543210"></div>
+        <div class="form-group"><label>WhatsApp Mobile Number (10 digits)</label><input id="regPhone" placeholder="9876543210" maxlength="10"></div>
+        <div class="form-group"><label>Set 4-Digit Account PIN (For Secure Login)</label><input id="regPin" type="password" inputmode="numeric" maxlength="4" class="mono" placeholder="e.g. 1234"></div>
+        <div class="form-group" style="margin-bottom:0;"><label>Referrer ID / Name (Optional)</label><input id="regRefBy" class="mono" placeholder="e.g. UID-101"></div>
       </div>
       <button class="btn-primary" id="loginSubmitBtn" onclick="loginAsUser()">🚀 Open Trading Dashboard</button>
     </div>
@@ -182,6 +192,7 @@
 
   <!-- ==================== USER DASHBOARD ==================== -->
   <div class="container" id="userView" style="display:none;">
+    <div id="managerNotifContainer" style="display:none; margin-bottom:12px;"></div>
     <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         <button class="btn-green" id="userDepBtn" onclick="openDepositModal()">+ Deposit Funds (Min $100)</button>
@@ -189,6 +200,8 @@
         <button class="btn-dark" id="withdrawPrincipalBtn" onclick="openWithdrawModal('principal')">🔒 Withdraw Principal in INR (1st–7th)</button>
         <button class="btn-dark" onclick="openModal('payoutProfileModal')">🏦 Bank & UPI Setup</button>
         <button class="btn-dark" id="userKycBtn" onclick="openModal('kycModal')">🪪 KYC Setup</button>
+        <button class="btn-primary" style="width:auto;" id="userReferBtn" onclick="openModal('referEarnModal')">🎁 Refer & Earn ($5)</button>
+        <button class="btn-green" style="width:auto;" id="userDirectWaReferBtn" onclick="shareReferralOnWhatsApp()">📲 WhatsApp Refer</button>
       </div>
       <div class="muted" style="font-size:12px;">Support Desk: <b class="green">Kite X Pro Official</b></div>
     </div>
@@ -216,6 +229,15 @@
         <div class="card-title"><span>Auto-Trading Engine</span><span id="uAlgoBadge" class="badge badge-green">ACTIVE</span></div>
         <div class="card-val" style="font-size:15px; margin-top:4px;" id="uAlgoStatusText">24×7 Automated Execution</div>
         <div class="muted" style="font-size:11px; margin-top:6px;">0.02% Maker Fee • Trailing Profit-Lock at +0.45% 🔒</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px; padding:10px 14px;">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; font-size:12px;">
+        <span>📊 <b>Trade Summary:</b> <span class="mono" id="uSumTotal">0</span> closed trades</span>
+        <span>🟢 <b>BUY→SELL P&L:</b> <b class="mono green" id="uSumBuyPnl">$0.00</b> (<span id="uSumBuyCnt">0</span>)</span>
+        <span>🔴 <b>SELL→BUY P&L:</b> <b class="mono red" id="uSumSellPnl">$0.00</b> (<span id="uSumSellCnt">0</span>)</span>
+        <span>🪪 <b>KYC:</b> <span id="uSumKycBadge" class="badge badge-gold">PENDING</span></span>
       </div>
     </div>
 
@@ -287,13 +309,28 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>All Registered Users Directory</span></div>
+        <div class="card-title">
+          <span>All Registered Users Directory</span>
+          <button type="button" class="btn-red" style="padding:4px 10px; font-size:11px;" onclick="deleteDemoUsers()">🗑️ Delete Demo Users (Rahul, Priya, Amit)</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th>User ID & Name</th><th>Mobile & KYC</th><th>Locked Principal ($)</th><th>Lock Left</th><th>Profit ($)</th><th>Saved Bank / UPI</th><th>Auto-Trader</th><th>Action</th></tr>
             </thead>
             <tbody id="masterUsersTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <div class="card-title"><span>🎁 Referral Report & $5 Bonus Status</span><span class="badge badge-gold">Auto-Tracked</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Referrer (UID & Name)</th><th>Total Referred IDs</th><th>Qualified (Min Deposit Done)</th><th>$5 Bonus Credited</th><th>Referred Users List</th></tr>
+            </thead>
+            <tbody id="masterReferralReportTable"></tbody>
           </table>
         </div>
       </div>
@@ -396,10 +433,23 @@
         <div class="card">
           <div class="card-title"><span>💬 User Support Chat Inbox (By UID)</span></div>
           <div id="masterChatInbox" style="max-height:260px; overflow-y:auto; margin-bottom:10px;"></div>
-          <div style="display:flex; gap:8px;">
-            <select id="replyUidSelect" style="width:120px;"></select>
-            <input id="masterReplyInput" placeholder="Type reply to user...">
-            <button class="btn-primary" style="width:auto;" onclick="sendMasterReply()">Send</button>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <select id="replyUidSelect" style="width:170px;"></select>
+              <label class="muted" style="font-size:11px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="sendAsManagerNotif" checked style="width:auto;">
+                🔔 Send as <b>Kite X Manager</b> Notification (stays on screen until read)
+              </label>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <input id="masterReplyInput" placeholder="Type personal message to selected user...">
+              <label class="btn-dark" style="display:flex; align-items:center; padding:6px 10px; cursor:pointer;" title="Attach photo or file">
+                📎
+                <input type="file" id="masterReplyFile" accept="image/*,.pdf,.doc,.docx,.txt" style="display:none;" onchange="handleMasterFilePick(event)">
+              </label>
+              <button class="btn-primary" style="width:auto;" onclick="sendMasterReply()">Send</button>
+            </div>
+            <div id="masterFileBadge" class="muted" style="font-size:11px; display:none;"></div>
           </div>
         </div>
       </div>
@@ -502,6 +552,41 @@
 </div>
 
 
+<!-- ==================== REFER & EARN MODAL (USER) ==================== -->
+<div class="modal-backdrop" id="referEarnModal">
+  <div class="modal">
+    <div class="modal-header">
+      <b>🎁 Refer & Earn ($5 Bonus)</b>
+      <button class="btn-dark" onclick="closeModal('referEarnModal')">✕</button>
+    </div>
+    <p class="muted" style="font-size:11px; margin-bottom:10px;">
+      Share your referral link directly on WhatsApp. Every time a new user registers with your ID/link and completes minimum deposit, you can credit <b>$5.00</b> to your account ID.
+    </p>
+    <div class="form-group">
+      <label>Your Referral Code / ID</label>
+      <input id="myRefCodeInput" class="mono" readonly>
+    </div>
+    <div class="form-group">
+      <label>Your Shareable Referral Link (Clean — No Admin Name)</label>
+      <input id="myRefLinkInput" class="mono" readonly>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+      <button type="button" class="btn-green" style="flex:1;" onclick="shareReferralOnWhatsApp()">📲 Direct Share on WhatsApp</button>
+      <button type="button" class="btn-primary" style="width:auto;" onclick="copyUserReferralLink()">📋 Copy Link</button>
+    </div>
+
+    <div style="background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px;">
+      <div class="card-title" style="margin-bottom:6px;"><span>💰 Claim $5 Referral Bonus</span><span class="badge badge-green">$5 / Qualified Ref</span></div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Select Referred User (Registered with Your ID)</label>
+        <select id="referredUserSelect"></select>
+      </div>
+      <button type="button" class="btn-green" style="width:100%;" onclick="claimReferralBonusFiveUsd()">✨ Credit $5 to My Account ID</button>
+    </div>
+    <div id="myReferralStatusList" style="font-size:11px;" class="muted"></div>
+  </div>
+</div>
+
 <!-- ==================== KYC MODAL (USER) ==================== -->
 <div class="modal-backdrop" id="kycModal">
   <div class="modal">
@@ -572,15 +657,20 @@
   </div>
   <div class="faq-chips" id="faqChipsBar"></div>
   <div class="chat-msgs" id="chatMsgs"></div>
-  <div style="padding:8px; display:flex; gap:6px; border-top:1px solid var(--border);">
+  <div id="userChatFileBadge" class="muted" style="font-size:10px; padding:2px 8px; display:none; background:var(--panel2); border-top:1px solid var(--border);"></div>
+  <div style="padding:8px; display:flex; gap:6px; border-top:1px solid var(--border); align-items:center;">
+    <label class="btn-dark" style="padding:6px 8px; cursor:pointer; font-size:12px;" title="Attach Photo or File">
+      📎
+      <input type="file" id="userChatFileInput" accept="image/*,.pdf,.doc,.docx,.txt" style="display:none;" onchange="handleUserChatFilePick(event)">
+    </label>
     <input id="chatInput" placeholder="Ask a question..." onkeypress="if(event.key==='Enter') sendUserChat()">
     <button class="btn-primary" style="width:auto;" onclick="sendUserChat()">Send</button>
   </div>
 </div>
 
 <script>
-const STORAGE_KEY = 'KITEX_PRO_STATE_LIVE_V62';
-const SYNC_CHANNEL_NAME = 'KITEX_PRO_LIVE_SYNC_V62';
+const STORAGE_KEY = 'KITEX_PRO_STATE_LIVE_V67';
+const SYNC_CHANNEL_NAME = 'KITEX_PRO_LIVE_SYNC_V67';
 const DEFAULT_SUPA_URL = 'https://sfxbpjxhkabfgvewidht.supabase.co';
 const DEFAULT_SUPA_KEY = 'sb_publishable_Uj6RNk0yJPrdCMeiiiQoOQ___ZiUO0Z';
 const DEFAULT_HOSTED_URL = 'https://tangerine-dieffenbachia-073b9b.netlify.app';
@@ -795,19 +885,42 @@ function applyRemotePayload(remotePayload, forceApply = false) {
   return true;
 }
 
+let isCloudSyncingNow = false;
+let pendingCloudRetryTimer = null;
+
+function pruneOldScreenshotsForStorage() {
+  if (!Array.isArray(appState.requests)) return;
+  let kept = 0;
+  appState.requests.forEach(r => {
+    if (r && r.screenshot) {
+      kept++;
+      if (kept > 3) r.screenshot = '';
+    }
+  });
+}
+
 function saveState(pushCloud = true) {
   appState.lastUpdated = Date.now();
+  const serialized = JSON.stringify(appState);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-  } catch (e) {}
+    localStorage.setItem(STORAGE_KEY, serialized);
+  } catch (e) {
+    try {
+      pruneOldScreenshotsForStorage();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    } catch (e2) {
+      showToast('Browser storage full. Cloud sync is still active.', true);
+    }
+  }
   if (syncChannel) {
     try {
       syncChannel.postMessage({ type: 'STATE_UPDATE', payload: appState });
     } catch (e) {}
   }
   if (pushCloud && appState.cloud && appState.cloud.url && appState.cloud.key) {
-    syncToSupabase();
+    return syncToSupabase(false);
   }
+  return Promise.resolve(false);
 }
 
 function buildHeaderModes(key) {
@@ -817,51 +930,60 @@ function buildHeaderModes(key) {
   ];
 }
 
-async function syncToSupabase(notifyOnError = false) {
+async function syncToSupabase(notifyOnError = false, retryOnce = true) {
   const url = sanitizeSupaUrl(appState.cloud && appState.cloud.url);
   const key = sanitizeSupaKey(appState.cloud && appState.cloud.key);
   if (!url || !key) return false;
   appState.cloud.url = url;
   appState.cloud.key = key;
+  isCloudSyncingNow = true;
 
   const modes = buildHeaderModes(key);
   let lastStatus = 0;
 
-  for (const baseHeaders of modes) {
-    try {
-      const res = await fetch(`${url}/rest/v1/kitex_state?on_conflict=id`, {
-        method: 'POST',
-        headers: {
-          ...baseHeaders,
-          'Prefer': 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify({
-          id: 'main',
-          payload: appState,
-          updated_at: new Date().toISOString()
-        })
-      });
-      lastStatus = res.status;
-      if (res.ok) {
-        cloudSyncActive = true;
+  try {
+    for (const baseHeaders of modes) {
+      try {
+        const res = await fetch(`${url}/rest/v1/kitex_state?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            ...baseHeaders,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            id: 'main',
+            payload: appState,
+            updated_at: new Date().toISOString()
+          })
+        });
+        lastStatus = res.status;
+        if (res.ok) {
+          cloudSyncActive = true;
+          updateCloudBadge();
+          return true;
+        }
+        if (res.status !== 401) break;
+      } catch (e) {
+        if (retryOnce) {
+          await new Promise(r => setTimeout(r, 900));
+          return await syncToSupabase(notifyOnError, false);
+        }
+        cloudSyncActive = false;
         updateCloudBadge();
-        return true;
+        if (notifyOnError) showToast('Local & Multi-Tab Sync active (Cloud offline).');
+        return false;
       }
-      if (res.status !== 401) break;
-    } catch (e) {
-      cloudSyncActive = false;
-      updateCloudBadge();
-      if (notifyOnError) showToast('Local & Multi-Tab Sync active (Cloud offline).');
-      return false;
     }
-  }
 
-  cloudSyncActive = false;
-  updateCloudBadge();
-  if (notifyOnError) {
-    showToast('Run the 3-line GRANT SQL in Supabase to enable Cloud Sync (' + lastStatus + ').', true);
+    cloudSyncActive = false;
+    updateCloudBadge();
+    if (notifyOnError) {
+      showToast('Run the 3-line GRANT SQL in Supabase to enable Cloud Sync (' + lastStatus + ').', true);
+    }
+    return false;
+  } finally {
+    isCloudSyncingNow = false;
   }
-  return false;
 }
 
 function isUserEditing() {
@@ -877,6 +999,7 @@ function isUserEditing() {
 }
 
 async function loadFromSupabase(forceApply = false) {
+  if (isCloudSyncingNow && !forceApply) return false;
   const url = sanitizeSupaUrl(appState.cloud && appState.cloud.url);
   const key = sanitizeSupaKey(appState.cloud && appState.cloud.key);
   if (!url || !key) return false;
@@ -944,23 +1067,32 @@ function updateCloudBadge() {
   }
 }
 
-function getEffectiveShareUrl() {
+function sanitizeRefSlug(raw) {
+  return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+function getEffectiveShareUrl(refIdentifier = '') {
   let base = (appState.cloud && appState.cloud.hostedUrl) || DEFAULT_HOSTED_URL;
+  if (base.includes('akashpatel2012a')) base = DEFAULT_HOSTED_URL;
   try {
     const loc = window.location.href;
     if (loc.startsWith('http://') || loc.startsWith('https://')) {
       const u = new URL(loc);
       u.searchParams.delete('admin');
       u.hash = '';
-      base = u.origin + u.pathname;
+      const cand = u.origin + u.pathname;
+      if (!cand.includes('akashpatel2012a')) base = cand;
     }
   } catch (e) {}
   try {
     const out = new URL(base);
     out.searchParams.set('mode', 'user');
+    const slug = sanitizeRefSlug(refIdentifier);
+    if (slug) out.searchParams.set('ref', slug);
     return out.toString();
   } catch (e) {
-    return base + (base.includes('?') ? '&' : '?') + 'mode=user';
+    const refPart = refIdentifier ? `&ref=${encodeURIComponent(refIdentifier)}` : '';
+    return base + (base.includes('?') ? '&' : '?') + 'mode=user' + refPart;
   }
 }
 
@@ -1082,7 +1214,7 @@ function checkUrlAdminParam() {
   } catch (e) {}
 }
 
-const BOUND_USER_KEY = 'KITEX_BOUND_USER_UID_V62';
+const BOUND_USER_KEY = 'KITEX_BOUND_USER_UID_V67';
 
 function getBoundUserUid() {
   try {
@@ -1262,6 +1394,9 @@ document.getElementById('loginUidSelect').addEventListener('change', function() 
 function loginAsUser() {
   const boundUid = isUserOnlyMode() ? getBoundUserUid() : '';
   if (boundUid && appState.users[boundUid]) {
+    if (appState.users[boundUid].blocked) {
+      return showToast('This account is currently blocked by Kite X Manager.', true);
+    }
     activeUserId = boundUid;
     sessionRole = 'user';
     isMirrorMode = false;
@@ -1275,6 +1410,15 @@ function loginAsUser() {
       const found = findMatchingUserByQuery(lookupVal);
       if (!found) {
         return showToast('Please enter a valid registered User ID or Mobile Number.', true);
+      }
+      if (found.blocked) {
+        return showToast('This account is blocked by Kite X Manager. Contact support for help.', true);
+      }
+      if (found.pin && String(found.pin).length === 4) {
+        const enteredPin = (document.getElementById('oldAccountPinInput') && document.getElementById('oldAccountPinInput').value.replace(/\D/g, '')) || '';
+        if (enteredPin !== String(found.pin)) {
+          return showToast('Invalid 4-digit Account PIN. Tap "Request Reset from Manager" if forgotten.', true);
+        }
       }
       activeUserId = found.uid;
       setBoundUserUid(found.uid);
@@ -1295,8 +1439,14 @@ function loginAsUser() {
     const phone = tenDigits;
     const nextNum = 101 + Object.keys(appState.users).length;
     const newUid = 'UID-' + nextNum;
+    const userPinVal = (document.getElementById('regPin') && document.getElementById('regPin').value.replace(/\D/g, '').slice(0, 4)) || '';
+    if (userPinVal.length !== 4) {
+      return showToast('Please set a 4-digit numeric PIN for your account.', true);
+    }
+    const referredByVal = (document.getElementById('regRefBy') && document.getElementById('regRefBy').value.trim()) || '';
     appState.users[newUid] = {
-      uid: newUid, name, phone, principal: 0, lockStart: 0, profit: 0,
+      uid: newUid, name, phone, pin: userPinVal, referredBy: referredByVal, claimedReferrals: [],
+      principal: 0, lockStart: 0, profit: 0,
       algoOn: false, wins: 0, totalTrades: 0,
       kyc: { fullName: name, phone, idNumber: '', frontImg: '', backImg: '', status: 'PENDING' },
       payout: { holder: name, bank: '', acc: '', ifsc: '', upi: '' },
@@ -1542,6 +1692,31 @@ function renderUserDashboard() {
     </div>`;
   }).join('') : '<div class="muted">No deposit or withdrawal requests yet.</div>';
 
+  const hist = Array.isArray(u.history) ? u.history : [];
+  let buyCnt = 0, buyPnl = 0, sellCnt = 0, sellPnl = 0;
+  hist.forEach(h => {
+    const p = parseFloat(h.pnl) || 0;
+    if ((h.side || '').startsWith('SELL')) { sellCnt++; sellPnl += p; }
+    else { buyCnt++; buyPnl += p; }
+  });
+  const elTot = document.getElementById('uSumTotal');
+  if (elTot) elTot.textContent = hist.length;
+  const elBuyP = document.getElementById('uSumBuyPnl');
+  if (elBuyP) { elBuyP.textContent = (buyPnl >= 0 ? '+' : '') + '$' + buyPnl.toFixed(2); elBuyP.className = 'mono ' + (buyPnl >= 0 ? 'green' : 'red'); }
+  const elBuyC = document.getElementById('uSumBuyCnt');
+  if (elBuyC) elBuyC.textContent = buyCnt;
+  const elSellP = document.getElementById('uSumSellPnl');
+  if (elSellP) { elSellP.textContent = (sellPnl >= 0 ? '+' : '') + '$' + sellPnl.toFixed(2); elSellP.className = 'mono ' + (sellPnl >= 0 ? 'green' : 'red'); }
+  const elSellC = document.getElementById('uSumSellCnt');
+  if (elSellC) elSellC.textContent = sellCnt;
+  const kObj = ensureUserKycObj(u);
+  const elKycB = document.getElementById('uSumKycBadge');
+  if (elKycB) {
+    const st = kObj.status || 'PENDING';
+    elKycB.textContent = st;
+    elKycB.className = 'badge ' + (st === 'VERIFIED' ? 'badge-green' : (st === 'REJECTED' ? 'badge-red' : 'badge-gold'));
+  }
+
   renderWatchlist();
   drawChart();
   renderUserBottomTable();
@@ -1579,13 +1754,19 @@ function renderUserBottomTable() {
   const el = document.getElementById('userBottomContent');
   if (userBottomTab === 'open') {
     if (!u.positions.length) { el.innerHTML = '<div class="muted" style="padding:12px;">No open positions right now.</div>'; return; }
-    el.innerHTML = `<table><thead><tr><th>Coin</th><th>Entry Price</th><th>Live Price</th><th>Live P&L ($)</th><th>Protection</th></tr></thead><tbody>` +
+    el.innerHTML = `<table><thead><tr><th>Coin</th><th>Side</th><th>Entry Price</th><th>Live Price</th><th>Live P&L ($)</th><th>Protection</th></tr></thead><tbody>` +
       u.positions.map(p => {
         const c = COINS.find(x => x.sym === p.sym) || { price: p.entry };
+        const side = p.side === 'SELL' ? 'SELL' : 'BUY';
         const notional = p.notional || (p.entry * p.qty) || 25;
-        const pctMove = p.entry > 0 ? Math.max(-0.85, Math.min(1.1, ((c.price - p.entry) / p.entry) * 100)) : 0;
+        const rawPct = p.entry > 0 ? ((c.price - p.entry) / p.entry) * 100 : 0;
+        const dirPct = side === 'SELL' ? -rawPct : rawPct;
+        const pctMove = Math.max(-0.85, Math.min(1.1, dirPct));
         const pnl = notional * (pctMove / 100);
-        return `<tr><td><b>${p.sym}/USDT</b></td><td class="mono">$${formatCoinPrice(p.entry)}</td><td class="mono">$${formatCoinPrice(c.price)}</td>
+        const sideBadge = side === 'SELL'
+          ? '<span class="badge badge-red">SELL / SHORT</span>'
+          : '<span class="badge badge-green">BUY / LONG</span>';
+        return `<tr><td><b>${p.sym}/USDT</b></td><td>${sideBadge}</td><td class="mono">$${formatCoinPrice(p.entry)}</td><td class="mono">$${formatCoinPrice(c.price)}</td>
           <td class="mono ${pnl>=0?'green':'red'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</td>
           <td>${p.locked ? '<span class="badge badge-green">🔒 Trailing Profit-Lock</span>' : '<span class="badge badge-blue">Active Guard</span>'}</td></tr>`;
       }).join('') + `</tbody></table>`;
@@ -1659,10 +1840,39 @@ function openModal(id) {
 }
 function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
+function compressImageDataUrl(rawDataUrl, maxWidth = 800, quality = 0.62) {
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? (maxWidth / img.width) : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed || rawDataUrl);
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    } catch (e) {
+      resolve(rawDataUrl);
+    }
+  });
+}
+
 function previewDepositImg(e) {
   const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
-  reader.onload = ev => { depScreenshotData = ev.target.result; const img = document.getElementById('depImgPreview'); img.src = depScreenshotData; img.style.display = 'block'; };
+  reader.onload = async ev => {
+    depScreenshotData = await compressImageDataUrl(ev.target.result, 800, 0.62);
+    const img = document.getElementById('depImgPreview');
+    img.src = depScreenshotData;
+    img.style.display = 'block';
+  };
   reader.readAsDataURL(file);
 }
 
@@ -1693,9 +1903,20 @@ function submitDepositRequest() {
 • UTR/Hash: ${utr}`;
   sendMasterWhatsAppAlert(waMsg, false);
 
-  depScreenshotData = ''; document.getElementById('depImgPreview').style.display = 'none';
-  saveState(true); closeModal('depositModal'); renderUserDashboard();
-  showToast('Deposit request submitted & synced!');
+  depScreenshotData = '';
+  const prevImgEl = document.getElementById('depImgPreview');
+  if (prevImgEl) { prevImgEl.src = ''; prevImgEl.style.display = 'none'; }
+  const fileInpEl = document.getElementById('depScreenshotFile');
+  if (fileInpEl) fileInpEl.value = '';
+  const syncedOk = await saveState(true);
+  closeModal('depositModal');
+  renderUserDashboard();
+  if (syncedOk) {
+    showToast('Deposit request submitted & synced to Master Panel!');
+  } else {
+    showToast('Deposit saved locally; retrying cloud sync...', true);
+    setTimeout(() => { syncToSupabase(false, true); }, 1500);
+  }
 }
 
 function savePayoutProfile() {
@@ -1843,7 +2064,7 @@ function renderMasterDashboard() {
   const usersArr = Object.values(appState.users);
   const cfg = appState.config;
   document.getElementById('mCreditUid').innerHTML = usersArr.map(u => `<option value="${u.uid}">${u.uid} — ${u.name}</option>`).join('');
-  document.getElementById('replyUidSelect').innerHTML = usersArr.map(u => `<option value="${u.uid}">${u.uid}</option>`).join('');
+  document.getElementById('replyUidSelect').innerHTML = usersArr.map(u => `<option value="${u.uid}">${u.uid} — ${u.name}</option>`).join('');
   document.getElementById('waHeaderNum').textContent = cfg.masterWhatsapp || '8980037922';
 
   const pendingReqs = appState.requests.filter(r => r.status === 'PENDING');
@@ -1856,7 +2077,7 @@ function renderMasterDashboard() {
     const kycBadge = k.status === 'SUBMITTED'
       ? `<span class="badge badge-green" style="margin-top:3px;">KYC Submitted</span>`
       : `<span class="badge badge-gold" style="margin-top:3px;">KYC Pending</span>`;
-    return `<tr><td><b>${u.uid}</b><br><span class="muted">${u.name}</span></td>
+    return `<tr><td><b>${u.uid}</b> ${u.blocked ? '<span class="badge badge-red">BLOCKED</span>' : ''}<br><span class="muted">${u.name}</span></td>
       <td class="mono">${u.phone}<br>${kycBadge}</td>
       <td class="mono gold">$${u.principal.toFixed(2)}</td><td>${u.principal > 0 ? `<span class="badge badge-gold">${rem}d left</span>` : '-'}</td>
       <td class="mono green">$${u.profit.toFixed(2)}</td><td style="font-size:11px;">${payInfo}</td>
@@ -1864,6 +2085,8 @@ function renderMasterDashboard() {
       <td style="display:flex; flex-direction:column; gap:4px;">
         <button class="btn-primary" style="width:auto; padding:5px 8px;" onclick="openMirrorView('${u.uid}')">👁️ Live View</button>
         <button class="btn-dark" style="width:auto; padding:4px 8px; font-size:11px;" onclick="openMasterUserFile('${u.uid}')">📁 Full File</button>
+        <button class="${u.blocked ? 'btn-green' : 'btn-dark'}" style="width:auto; padding:4px 8px; font-size:11px;" onclick="toggleBlockUserByMaster('${u.uid}')">${u.blocked ? '🔓 Unblock' : '🚫 Block'}</button>
+        <button class="btn-red" style="width:auto; padding:4px 8px; font-size:11px;" onclick="deleteSingleUserByMaster('${u.uid}')">🗑️ Remove</button>
       </td></tr>`;
   }).join('');
 
@@ -1945,6 +2168,25 @@ function renderMasterDashboard() {
       <span class="badge badge-blue">${c.uid}</span> <b>${c.sender==='user'?'User':'Support'}:</b> ${c.text}
     </div>
   `).join('');
+
+  const refTbl = document.getElementById('masterReferralReportTable');
+  if (refTbl) {
+    const minDepVal = parseFloat(cfg.minDeposit) || 100;
+    const rowsHtml = usersArr.map(refU => {
+      const invited = usersArr.filter(o => o.uid !== refU.uid && String(o.referredBy || '').toLowerCase() === String(refU.uid || '').toLowerCase());
+      const qualified = invited.filter(o => (parseFloat(o.principal) || 0) >= minDepVal);
+      const claimed = Array.isArray(refU.claimedReferrals) ? refU.claimedReferrals : [];
+      const listTxt = invited.length ? invited.map(x => `${x.uid} (${x.name})`).join(', ') : '<span class="muted">None</span>';
+      return `<tr>
+        <td><b>${refU.uid}</b> — ${refU.name}</td>
+        <td class="mono">${invited.length}</td>
+        <td class="mono gold">${qualified.length}</td>
+        <td class="mono green">$${(claimed.length * 5).toFixed(2)} (${claimed.length})</td>
+        <td style="font-size:11px;">${listTxt}</td>
+      </tr>`;
+    }).join('');
+    refTbl.innerHTML = rowsHtml || '<tr><td colspan="5" class="muted">No referral data yet.</td></tr>';
+  }
 
   updateShareUrlBox();
   document.getElementById('supaUrlInput').value = sanitizeSupaUrl(appState.cloud.url || DEFAULT_SUPA_URL);
@@ -2218,7 +2460,300 @@ function openMasterUserFile(uid) {
       </div>
     </div>
   `;
+  document.getElementById('mProfileBody').innerHTML += `
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+      <button type="button" class="btn-green" style="flex:1;" onclick="setUserKycStatusByMaster('${u.uid}', 'VERIFIED')">✅ Mark KYC Verified</button>
+      <button type="button" class="btn-red" style="flex:1;" onclick="setUserKycStatusByMaster('${u.uid}', 'REJECTED')">❌ Reject / Re-upload KYC</button>
+      <button type="button" class="btn-dark" style="width:100%;" onclick="resetUserPinByMaster('${u.uid}')">🔑 Reset 4-Digit Login PIN</button>
+    </div>
+  `;
   openModal('masterUserProfileModal');
+}
+
+function setUserKycStatusByMaster(uid, newStatus) {
+  const u = appState.users[uid];
+  if (!u) return;
+  const k = ensureUserKycObj(u);
+  k.status = newStatus;
+  saveState(true);
+  openMasterUserFile(uid);
+  renderMasterDashboard();
+  showToast(`${uid} KYC marked as ${newStatus}`);
+}
+
+function requestForgotPasswordReset() {
+  const qInp = document.getElementById('oldAccountLookupInput');
+  const qVal = qInp ? qInp.value.trim() : '';
+  const found = findMatchingUserByQuery(qVal);
+  if (!found) {
+    return showToast('Please enter your registered 10-digit mobile number, name, or UID first.', true);
+  }
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  appState.chats.push({
+    id: 'PWD-' + Date.now(),
+    uid: found.uid,
+    sender: 'user',
+    text: `🔑 Forgot PIN / Password Request from ${found.uid} (${found.name}, Mobile: ${found.phone}). Please reset PIN.`
+  });
+  saveState(true);
+  showToast(`Password/PIN reset request sent to Kite X Manager for ${found.uid}.`);
+}
+
+function resetUserPinByMaster(uid) {
+  const u = appState.users[uid];
+  if (!u) return;
+  const newPin = prompt(`Enter new 4-digit PIN / Password for ${uid} (${u.name}):`, '1234');
+  if (newPin === null) return;
+  const cleanPin = newPin.replace(/\D/g, '').slice(0, 4);
+  if (cleanPin.length !== 4) return showToast('PIN must be exactly 4 digits.', true);
+  u.pin = cleanPin;
+  appState.chats.push({
+    id: 'MGR-PIN-' + Date.now(),
+    uid: u.uid,
+    sender: 'bot',
+    text: `Your 4-digit Account PIN has been reset by Kite X Manager. New PIN: ${cleanPin}`,
+    isManagerNotif: true,
+    read: false
+  });
+  saveState(true);
+  showToast(`${uid} PIN reset to ${cleanPin} & notified user!`);
+}
+
+function toggleBlockUserByMaster(uid) {
+  const u = appState.users[uid];
+  if (!u) return;
+  u.blocked = !u.blocked;
+  if (u.blocked) u.algoOn = false;
+  saveState(true);
+  renderMasterDashboard();
+  showToast(`${uid} (${u.name}) is now ${u.blocked ? 'BLOCKED' : 'UNBLOCKED'}.`);
+}
+
+function deleteSingleUserByMaster(uid) {
+  const u = appState.users[uid];
+  if (!u) return;
+  if (!confirm(`Permanently remove user ${uid} (${u.name}) and their requests/chats?`)) return;
+  delete appState.users[uid];
+  appState.requests = (appState.requests || []).filter(r => r.uid !== uid);
+  appState.chats = (appState.chats || []).filter(c => c.uid !== uid);
+  const remaining = Object.keys(appState.users);
+  activeUserId = remaining.length ? remaining[0] : '';
+  if (getBoundUserUid() === uid) setBoundUserUid('');
+  saveState(true);
+  renderMasterDashboard();
+  showToast(`User ${uid} (${u.name}) removed from system.`);
+}
+
+function deleteDemoUsers() {
+  if (!confirm('Remove demo users (UID-101 Rahul, UID-102 Priya, UID-103 Amit) and their demo requests? Real users will be kept safe.')) return;
+  ['UID-101', 'UID-102', 'UID-103'].forEach(id => {
+    delete appState.users[id];
+  });
+  appState.requests = (appState.requests || []).filter(r => !['UID-101', 'UID-102', 'UID-103'].includes(r.uid));
+  appState.chats = (appState.chats || []).filter(c => !['UID-101', 'UID-102', 'UID-103'].includes(c.uid));
+  const remaining = Object.keys(appState.users);
+  if (remaining.length) activeUserId = remaining[0];
+  saveState(true);
+  renderMasterDashboard();
+  showToast('Demo users (Rahul, Priya, Amit) removed cleanly!');
+}
+
+
+// ==================== REFER & EARN ($5 ON MIN DEPOSIT) ====================
+function getUrlRefParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('ref') || '').trim();
+  } catch (e) { return ''; }
+}
+
+function resolveReferrerUid(rawRef) {
+  const clean = String(rawRef || '').trim();
+  if (!clean) return '';
+  const low = clean.toLowerCase();
+  const users = Object.values(appState.users || {});
+  const exactUid = users.find(u => String(u.uid || '').toLowerCase() === low);
+  if (exactUid) return exactUid.uid;
+  const bySlug = users.find(u => sanitizeRefSlug(u.uid) === low || sanitizeRefSlug(u.name) === low);
+  return bySlug ? bySlug.uid : clean;
+}
+
+function applyInitialRefFromUrl() {
+  const refParam = getUrlRefParam();
+  if (!refParam) return;
+  const resolved = resolveReferrerUid(refParam);
+  const inp = document.getElementById('regRefBy');
+  if (inp && !inp.value.trim()) inp.value = resolved;
+}
+
+function buildUserReferralLink(u) {
+  const refSlug = sanitizeRefSlug(u.uid || u.name || 'user');
+  return getEffectiveShareUrl(refSlug);
+}
+
+function populateReferEarnModal() {
+  const u = appState.users[activeUserId];
+  if (!u) return;
+  if (!Array.isArray(u.claimedReferrals)) u.claimedReferrals = [];
+  const codeInp = document.getElementById('myRefCodeInput');
+  const linkInp = document.getElementById('myRefLinkInput');
+  if (codeInp) codeInp.value = u.uid;
+  if (linkInp) linkInp.value = buildUserReferralLink(u);
+
+  const minDep = parseFloat(appState.config.minDeposit) || 100;
+  const allUsers = Object.values(appState.users || {});
+  const myRefs = allUsers.filter(other => {
+    if (!other || other.uid === u.uid) return false;
+    const refByClean = String(other.referredBy || '').trim().toLowerCase();
+    return refByClean === String(u.uid || '').toLowerCase() || refByClean === sanitizeRefSlug(u.uid) || refByClean === sanitizeRefSlug(u.name);
+  });
+
+  const sel = document.getElementById('referredUserSelect');
+  if (sel) {
+    sel.innerHTML = myRefs.length
+      ? myRefs.map(rUser => {
+          const hasMinDep = (parseFloat(rUser.principal) || 0) >= minDep;
+          const alreadyClaimed = u.claimedReferrals.includes(rUser.uid);
+          const tag = alreadyClaimed ? ' [Already Credited]' : (hasMinDep ? ' [Eligible ✓]' : ` [Needs Min $${minDep} Deposit]`);
+          return `<option value="${rUser.uid}">${rUser.uid} — ${rUser.name}${tag}</option>`;
+        }).join('')
+      : `<option value="">No referred users yet</option>`;
+  }
+
+  const listEl = document.getElementById('myReferralStatusList');
+  if (listEl) {
+    listEl.innerHTML = myRefs.length
+      ? myRefs.map(rUser => {
+          const depAmt = parseFloat(rUser.principal) || 0;
+          const ok = depAmt >= minDep;
+          const done = u.claimedReferrals.includes(rUser.uid);
+          return `<div style="padding:5px 0; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
+            <span><b>${rUser.uid}</b> (${rUser.name}) — Deposit: $${depAmt.toFixed(0)}</span>
+            <span class="${done ? 'green' : (ok ? 'gold' : 'muted')}">${done ? '$5 Credited ✓' : (ok ? 'Ready ($5)' : 'Pending Min Deposit')}</span>
+          </div>`;
+        }).join('')
+      : 'Share your referral link on WhatsApp to invite users.';
+  }
+}
+
+function copyUserReferralLink() {
+  const linkInp = document.getElementById('myRefLinkInput');
+  if (!linkInp) return;
+  navigator.clipboard?.writeText(linkInp.value).then(
+    () => showToast('Referral link copied!'),
+    () => { linkInp.select(); document.execCommand('copy'); showToast('Referral link copied!'); }
+  );
+}
+
+function shareReferralOnWhatsApp() {
+  const u = appState.users[activeUserId];
+  if (!u) return;
+  const link = buildUserReferralLink(u);
+  const text = `Join Kite X Pro using my Referral ID (${u.uid}): ${link}`;
+  const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+  const a = document.createElement('a');
+  a.href = waUrl;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function claimReferralBonusFiveUsd() {
+  const u = appState.users[activeUserId];
+  if (!u) return;
+  if (!Array.isArray(u.claimedReferrals)) u.claimedReferrals = [];
+  const sel = document.getElementById('referredUserSelect');
+  const targetUid = sel ? sel.value : '';
+  if (!targetUid) return showToast('Please select a referred user first.', true);
+  if (u.claimedReferrals.includes(targetUid)) return showToast('$5 referral bonus already credited for this user.', true);
+  const refUser = appState.users[targetUid];
+  if (!refUser) return showToast('Referred user not found.', true);
+  const minDep = parseFloat(appState.config.minDeposit) || 100;
+  if ((parseFloat(refUser.principal) || 0) < minDep) {
+    return showToast(`Referred user must complete at least $${minDep} minimum deposit first.`, true);
+  }
+  u.profit = +((parseFloat(u.profit) || 0) + 5).toFixed(2);
+  u.claimedReferrals.push(targetUid);
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  appState.requests.unshift({
+    id: 'REF-' + Math.floor(100 + Math.random() * 900),
+    time: 'Today ' + nowStr, uid: u.uid, type: 'REFER BONUS ($5)', amount: 5,
+    method: 'Referral Credit', utr: 'REF-' + targetUid, screenshot: '', status: 'APPROVED',
+    payoutSnapshot: null, feeDetails: null
+  });
+  saveState(true);
+  populateReferEarnModal();
+  renderUserDashboard();
+  showToast('$5.00 referral bonus credited to your account ID!');
+}
+
+// ==================== KITE X MANAGER NOTIFICATIONS & FILE ATTACHMENTS ====================
+let userChatDraftAttachment = null;
+let masterReplyDraftAttachment = null;
+
+function handleUserChatFilePick(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    userChatDraftAttachment = { name: file.name, type: file.type || 'application/octet-stream', dataUrl: ev.target.result };
+    const b = document.getElementById('userChatFileBadge');
+    if (b) { b.style.display = 'block'; b.textContent = `📎 Attached: ${file.name}`; }
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleMasterFilePick(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    masterReplyDraftAttachment = { name: file.name, type: file.type || 'application/octet-stream', dataUrl: ev.target.result };
+    const b = document.getElementById('masterFileBadge');
+    if (b) { b.style.display = 'block'; b.textContent = `📎 Ready to send: ${file.name}`; }
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderAttachmentHtml(att) {
+  if (!att || !att.dataUrl) return '';
+  if ((att.type || '').startsWith('image/')) {
+    return `<div style="margin-top:6px;"><img src="${att.dataUrl}" style="max-width:100%; max-height:150px; border-radius:6px; border:1px solid var(--border);"><br><a href="${att.dataUrl}" download="${att.name || 'image'}" style="color:var(--gold); font-size:10px;">⬇ Download ${att.name || 'Image'}</a></div>`;
+  }
+  return `<div style="margin-top:6px;"><a href="${att.dataUrl}" download="${att.name || 'file'}" style="color:var(--gold); font-size:11px;">📎 Download: ${att.name || 'Attachment'}</a></div>`;
+}
+
+function renderManagerNotifications() {
+  const box = document.getElementById('managerNotifContainer');
+  if (!box) return;
+  const unread = (appState.chats || []).filter(c => c.uid === activeUserId && c.isManagerNotif && !c.read);
+  if (!unread.length) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+  box.style.display = 'block';
+  box.innerHTML = unread.map(n => `
+    <div style="background:rgba(240,185,11,0.14); border:1px solid var(--gold); border-radius:10px; padding:10px 12px; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <b class="gold">🔔 Message from Kite X Manager</b>
+        <button type="button" class="btn-green" style="padding:4px 10px; font-size:11px;" onclick="markManagerNotifRead('${n.id}')">✓ Mark as Read</button>
+      </div>
+      <div style="margin-top:6px; font-size:12px; white-space:pre-line;">${n.text || ''}</div>
+      ${renderAttachmentHtml(n.attachment)}
+    </div>
+  `).join('');
+}
+
+function markManagerNotifRead(notifId) {
+  const item = (appState.chats || []).find(c => c.id === notifId);
+  if (item) {
+    item.read = true;
+    saveState(true);
+    renderManagerNotifications();
+  }
 }
 
 // ==================== CHAT & FAQ ====================
@@ -2237,7 +2772,10 @@ function renderChatMessages() {
   const uid = activeUserId || 'UID-101';
   const msgs = appState.chats.filter(c => c.uid === uid);
   const el = document.getElementById('chatMsgs'); if (!el) return;
-  el.innerHTML = msgs.map(m => `<div class="msg ${m.sender==='user'?'user':'bot'}">${m.text}</div>`).join('');
+  el.innerHTML = msgs.map(m => {
+    const senderLabel = m.isManagerNotif ? '<div class="gold" style="font-size:10px; font-weight:700; margin-bottom:2px;">Kite X Manager</div>' : '';
+    return `<div class="msg ${m.sender==='user'?'user':'bot'}">${senderLabel}${m.text || ''}${renderAttachmentHtml(m.attachment)}</div>`;
+  }).join('');
   el.scrollTop = el.scrollHeight;
 }
 
@@ -2245,25 +2783,48 @@ function askFaq(q) { document.getElementById('chatInput').value = q; sendUserCha
 
 function sendUserChat() {
   const inp = document.getElementById('chatInput');
-  const txt = inp.value.trim(); if (!txt) return;
+  const txt = inp.value.trim();
+  if (!txt && !userChatDraftAttachment) return;
   const uid = activeUserId || 'UID-101';
-  appState.chats.push({ uid, sender: 'user', text: txt });
+  appState.chats.push({ id: 'MSG-' + Date.now(), uid, sender: 'user', text: txt, attachment: userChatDraftAttachment });
   inp.value = '';
+  userChatDraftAttachment = null;
+  const fb = document.getElementById('userChatFileBadge');
+  if (fb) { fb.style.display = 'none'; fb.textContent = ''; }
+  const fi = document.getElementById('userChatFileInput');
+  if (fi) fi.value = '';
 
-  const low = txt.toLowerCase();
-  const matched = appState.faqs.find(f => low.includes(f.k.toLowerCase()) || low.includes(f.q.toLowerCase()));
-  const ans = matched ? matched.a : 'Kite X Pro Support: Your message has been received by our support team. We will reply shortly.';
-  appState.chats.push({ uid, sender: 'bot', text: ans });
+  if (txt) {
+    const low = txt.toLowerCase();
+    const matched = appState.faqs.find(f => low.includes(f.k.toLowerCase()) || low.includes(f.q.toLowerCase()));
+    const ans = matched ? matched.a : 'Kite X Pro Support: Your message has been received by our support team. We will reply shortly.';
+    appState.chats.push({ id: 'BOT-' + Date.now(), uid, sender: 'bot', text: ans });
+  }
   saveState(true); renderChatMessages();
 }
 
 function sendMasterReply() {
   const uid = document.getElementById('replyUidSelect').value;
-  const txt = document.getElementById('masterReplyInput').value.trim(); if (!txt) return;
-  appState.chats.push({ uid, sender: 'bot', text: '💬 Support Desk: ' + txt });
+  const txt = document.getElementById('masterReplyInput').value.trim();
+  if (!txt && !masterReplyDraftAttachment) return showToast('Enter a message or attach a file.', true);
+  const asNotif = document.getElementById('sendAsManagerNotif') ? document.getElementById('sendAsManagerNotif').checked : true;
+  appState.chats.push({
+    id: 'MGR-' + Date.now(),
+    uid,
+    sender: 'bot',
+    text: asNotif ? txt : ('💬 Kite X Manager: ' + txt),
+    isManagerNotif: asNotif,
+    read: false,
+    attachment: masterReplyDraftAttachment
+  });
   document.getElementById('masterReplyInput').value = '';
+  masterReplyDraftAttachment = null;
+  const mb = document.getElementById('masterFileBadge');
+  if (mb) { mb.style.display = 'none'; mb.textContent = ''; }
+  const mf = document.getElementById('masterReplyFile');
+  if (mf) mf.value = '';
   saveState(true); renderMasterDashboard();
-  showToast('Reply sent to ' + uid + '!');
+  showToast((asNotif ? 'Kite X Manager notification' : 'Reply') + ' sent to ' + uid + '!');
 }
 
 // ==================== CHART & AUTO-ALGO ====================
@@ -2347,10 +2908,19 @@ setInterval(async () => {
       const posNotional = pos.notional || Math.min(baseAlloc, +(pos.entry * (pos.qty || 0)).toFixed(2)) || baseAlloc;
       pos.notional = posNotional;
       pos.qty = +(posNotional / pos.entry).toFixed(6);
-      if (!pos.peak || coin.price > pos.peak) pos.peak = coin.price;
-      const gainPct = ((coin.price - pos.entry) / pos.entry) * 100;
+      const isShort = pos.side === 'SELL';
+      if (isShort) {
+        if (!pos.peak || coin.price < pos.peak) pos.peak = coin.price;
+      } else {
+        if (!pos.peak || coin.price > pos.peak) pos.peak = coin.price;
+      }
+      const rawPct = ((coin.price - pos.entry) / pos.entry) * 100;
+      const gainPct = isShort ? -rawPct : rawPct;
       if (gainPct >= 0.45) pos.locked = true;
-      if (gainPct >= 1.1 || gainPct <= -0.85 || (pos.locked && coin.price <= pos.peak * 0.997)) {
+      const trailingTriggered = isShort
+        ? (pos.locked && coin.price >= pos.peak * 1.003)
+        : (pos.locked && coin.price <= pos.peak * 0.997);
+      if (gainPct >= 1.1 || gainPct <= -0.85 || trailingTriggered) {
         const clampedGainPct = Math.max(-0.85, Math.min(1.1, gainPct));
         const rawPnl = posNotional * (clampedGainPct / 100);
         const netPnl = +Math.max(-2.5, Math.min(2.2, rawPnl * 0.9996)).toFixed(2);
@@ -2359,9 +2929,9 @@ setInterval(async () => {
         u.history.unshift({
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           sym: pos.sym,
-          side: 'BUY→SELL',
+          side: isShort ? 'SELL→BUY' : 'BUY→SELL',
           pnl: netPnl,
-          note: pos.locked ? '🔒 Trailing Profit-Lock' : (netPnl >= 0 ? '🎯 Auto TP/Guard' : '🛡️ Risk Guard')
+          note: pos.locked ? (isShort ? '🔒 Short Trailing Profit-Lock' : '🔒 Trailing Profit-Lock') : (netPnl >= 0 ? '🎯 Auto TP/Guard' : '🛡️ Risk Guard')
         });
         if (u.history.length > 50) u.history.pop();
         u.positions.splice(i, 1);
@@ -2373,9 +2943,11 @@ setInterval(async () => {
       const alloc = +Math.min(u.principal * 0.15, 50).toFixed(2);
       const qty = +(alloc / pick.price).toFixed(6);
       if (qty > 0 && alloc > 0) {
+        const tradeSide = (pick.chg < 0 || Math.random() < 0.35) ? 'SELL' : 'BUY';
         u.positions.push({
           id: 'POS-' + Math.floor(100 + Math.random() * 900),
           sym: pick.sym,
+          side: tradeSide,
           entry: pick.price,
           notional: alloc,
           qty,
