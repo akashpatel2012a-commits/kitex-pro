@@ -99,13 +99,29 @@
     <p class="muted" style="margin-top:4px; margin-bottom:16px;">AI Crypto Auto-Trading & Smart Profit Terminal</p>
 
     <div id="userLoginFields">
-      <div id="lockedAccountNotice" style="display:none; background:rgba(14,203,129,0.12); border:1px solid rgba(14,203,129,0.35); color:var(--green); padding:8px 10px; border-radius:8px; margin-bottom:12px; font-size:12px;"></div>
+      <div id="lockedAccountNotice" style="display:none; background:rgba(14,203,129,0.12); border:1px solid rgba(14,203,129,0.35); color:var(--green); padding:8px 10px; border-radius:8px; margin-bottom:12px; font-size:12px;">
+        <div id="lockedAccountText"></div>
+        <div style="margin-top:6px;">
+          <button type="button" class="btn-dark" style="padding:4px 8px; font-size:11px;" onclick="resetBoundAccountOnDevice()">🔄 Forgot / Switch Account</button>
+        </div>
+      </div>
+      <div id="userModeChoiceBar" style="display:none; gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn-primary" id="btnChooseNewAccount" onclick="setUserLoginFlow('NEW')">➕ Register New Account</button>
+        <button type="button" class="btn-dark" id="btnChooseOldAccount" onclick="setUserLoginFlow('OLD')">🔑 Old Account Login</button>
+      </div>
+      <div id="oldAccountLookupBox" style="display:none; background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:12px;">
+        <div class="form-group" style="margin-bottom:6px;">
+          <label>Forgot UID? Enter Mobile Number or Full Name / UID</label>
+          <input id="oldAccountLookupInput" placeholder="e.g. +91 9876543210, Name or UID-105" oninput="resolveOldAccountMatch()">
+        </div>
+        <div id="oldAccountMatchedBadge" style="font-size:12px;" class="muted">Enter your registered 10-digit mobile number, name, or UID to recover your account.</div>
+      </div>
       <div id="accountSelectGroup" class="form-group">
         <label>Select Account or Register New ID</label>
         <select id="loginUidSelect"></select>
       </div>
       <div id="newUserBox" style="display:none; background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:12px;">
-        <div class="form-group"><label>Full Name</label><input id="regName" placeholder="e.g. Akash Patel"></div>
+        <div class="form-group"><label>Full Name</label><input id="regName" placeholder="Enter your full name"></div>
         <div class="form-group" style="margin-bottom:0;"><label>WhatsApp Mobile Number</label><input id="regPhone" placeholder="+91 9876543210"></div>
       </div>
       <button class="btn-primary" id="loginSubmitBtn" onclick="loginAsUser()">🚀 Open Trading Dashboard</button>
@@ -437,7 +453,7 @@
       <input type="file" id="depScreenshotFile" accept="image/*" onchange="previewDepositImg(event)">
       <img id="depImgPreview" style="display:none; max-height:140px; margin-top:8px; border-radius:6px; border:1px solid var(--border);">
     </div>
-    <button class="btn-green" style="width:100%;" onclick="submitDepositRequest()">✅ Submit Deposit & Notify on WhatsApp</button>
+    <button class="btn-green" style="width:100%;" onclick="submitDepositRequest()">✅ Submit Deposit Request</button>
   </div>
 </div>
 
@@ -468,7 +484,7 @@
     <div class="form-group"><label>Bank Account Number</label><input id="wdAcc"></div>
     <div class="form-group"><label>IFSC Code</label><input id="wdIfsc"></div>
     <div class="form-group"><label>UPI ID</label><input id="wdUpi" placeholder="name@upi"></div>
-    <button class="btn-primary" onclick="submitWithdrawRequest()">💸 Submit INR Withdrawal & Send WhatsApp Alert</button>
+    <button class="btn-primary" onclick="submitWithdrawRequest()">💸 Submit INR Withdrawal Request</button>
   </div>
 </div>
 
@@ -1081,29 +1097,151 @@ function setBoundUserUid(uid) {
   } catch (e) {}
 }
 
+let userLoginFlowMode = 'NEW';
+let matchedOldUid = '';
+
+
+function extractExact10DigitMobile(rawPhone) {
+  const digits = String(rawPhone || '').replace(/\D/g, '');
+  if (digits.length === 10) return digits;
+  return '';
+}
+
+function isDuplicateMobileNumber(tenDigits, excludeUid = '') {
+  if (!tenDigits || tenDigits.length !== 10) return false;
+  const users = Object.values(appState.users || {});
+  return users.some(u => {
+    if (!u || (excludeUid && u.uid === excludeUid)) return false;
+    const uDigits = extractExact10DigitMobile(u.phone);
+    return uDigits === tenDigits;
+  });
+}
+
+function normalizeDigits(val) {
+  return String(val || '').replace(/\D/g, '');
+}
+
+function findMatchingUserByQuery(rawQuery) {
+  const q = String(rawQuery || '').trim();
+  if (!q) return null;
+  const qLower = q.toLowerCase();
+  const qDigits = normalizeDigits(q);
+  const allUsers = Object.values(appState.users || {});
+
+  if (qDigits.length === 10) {
+    const byExact10 = allUsers.find(u => extractExact10DigitMobile(u.phone) === qDigits);
+    if (byExact10) return byExact10;
+  }
+
+  const byUid = allUsers.find(u => String(u.uid || '').toLowerCase() === qLower);
+  if (byUid) return byUid;
+
+  if (qLower.length >= 3) {
+    const byName = allUsers.find(u => String(u.name || '').toLowerCase().includes(qLower));
+    if (byName) return byName;
+  }
+
+  return null;
+}
+
+function resetBoundAccountOnDevice() {
+  setBoundUserUid('');
+  sessionRole = null;
+  isMirrorMode = false;
+  userLoginFlowMode = 'OLD';
+  matchedOldUid = '';
+  const inp = document.getElementById('oldAccountLookupInput');
+  if (inp) inp.value = '';
+  refreshLoginDropdown();
+  showToast('Account lock cleared on this device. Enter mobile number, name, or UID.');
+}
+
+function resolveOldAccountMatch() {
+  const inp = document.getElementById('oldAccountLookupInput');
+  const badge = document.getElementById('oldAccountMatchedBadge');
+  const loginBtn = document.getElementById('loginSubmitBtn');
+  const queryVal = inp ? inp.value : '';
+  const found = findMatchingUserByQuery(queryVal);
+
+  if (found) {
+    matchedOldUid = found.uid;
+    if (badge) {
+      badge.className = 'green';
+      badge.innerHTML = `✅ Account Found: <b>${found.name}</b> (<span class="mono">${found.uid}</span>)`;
+    }
+    if (loginBtn) loginBtn.textContent = `🚀 Login as ${found.name}`;
+  } else {
+    matchedOldUid = '';
+    if (badge) {
+      badge.className = 'muted';
+      badge.textContent = queryVal.trim()
+        ? 'No matching account found yet. Check your User ID or Mobile Number.'
+        : 'Enter your registered ID or mobile number to find your account.';
+    }
+    if (loginBtn) loginBtn.textContent = '🚀 Open Old Account';
+  }
+}
+
+function setUserLoginFlow(mode) {
+  userLoginFlowMode = mode === 'OLD' ? 'OLD' : 'NEW';
+  const choiceBar = document.getElementById('userModeChoiceBar');
+  const newBox = document.getElementById('newUserBox');
+  const oldBox = document.getElementById('oldAccountLookupBox');
+  const btnNew = document.getElementById('btnChooseNewAccount');
+  const btnOld = document.getElementById('btnChooseOldAccount');
+  const loginBtn = document.getElementById('loginSubmitBtn');
+
+  if (choiceBar && choiceBar.style.display !== 'none') {
+    if (btnNew) btnNew.className = userLoginFlowMode === 'NEW' ? 'btn-primary' : 'btn-dark';
+    if (btnOld) btnOld.className = userLoginFlowMode === 'OLD' ? 'btn-primary' : 'btn-dark';
+    if (newBox) newBox.style.display = userLoginFlowMode === 'NEW' ? 'block' : 'none';
+    if (oldBox) oldBox.style.display = userLoginFlowMode === 'OLD' ? 'block' : 'none';
+    if (userLoginFlowMode === 'NEW') {
+      if (loginBtn) loginBtn.textContent = '➕ Register New Account';
+    } else {
+      resolveOldAccountMatch();
+    }
+  }
+}
+
 function refreshLoginDropdown() {
   const sel = document.getElementById('loginUidSelect');
   const boundUid = isUserOnlyMode() ? getBoundUserUid() : '';
   const lockedNotice = document.getElementById('lockedAccountNotice');
   const selectGroup = document.getElementById('accountSelectGroup');
+  const choiceBar = document.getElementById('userModeChoiceBar');
+  const newBox = document.getElementById('newUserBox');
+  const oldBox = document.getElementById('oldAccountLookupBox');
   const loginBtn = document.getElementById('loginSubmitBtn');
 
-  if (isUserOnlyMode() && boundUid && appState.users[boundUid]) {
-    const bu = appState.users[boundUid];
-    activeUserId = boundUid;
-    sel.innerHTML = `<option value="${bu.uid}">${bu.uid} — ${bu.name}</option>`;
+  if (isUserOnlyMode()) {
     if (selectGroup) selectGroup.style.display = 'none';
-    if (lockedNotice) {
-      lockedNotice.style.display = 'block';
-      lockedNotice.innerHTML = `🔒 Account Locked to Your ID: <b>${bu.uid} (${bu.name})</b>. Other user accounts are hidden on this link.`;
+    if (boundUid && appState.users[boundUid]) {
+      const bu = appState.users[boundUid];
+      activeUserId = boundUid;
+      sel.innerHTML = `<option value="${bu.uid}">${bu.uid} — ${bu.name}</option>`;
+      if (choiceBar) choiceBar.style.display = 'none';
+      if (newBox) newBox.style.display = 'none';
+      if (oldBox) oldBox.style.display = 'none';
+      if (lockedNotice) {
+        lockedNotice.style.display = 'block';
+        lockedNotice.innerHTML = `🔒 Account Locked to Your ID: <b>${bu.uid} (${bu.name})</b>. Other user accounts are hidden on this link.`;
+      }
+      if (loginBtn) loginBtn.textContent = `🚀 Continue as ${bu.uid}`;
+    } else {
+      if (lockedNotice) lockedNotice.style.display = 'none';
+      if (choiceBar) choiceBar.style.display = 'flex';
+      setUserLoginFlow(userLoginFlowMode);
     }
-    if (loginBtn) loginBtn.textContent = `🚀 Continue as ${bu.uid}`;
   } else {
+    if (choiceBar) choiceBar.style.display = 'none';
+    if (oldBox) oldBox.style.display = 'none';
     if (selectGroup) selectGroup.style.display = 'block';
     if (lockedNotice) lockedNotice.style.display = 'none';
     if (loginBtn) loginBtn.textContent = '🚀 Open Trading Dashboard';
     sel.innerHTML = Object.values(appState.users).map(u => `<option value="${u.uid}">${u.uid} — ${u.name} ($${u.principal} Locked)</option>`).join('') +
       `<option value="NEW">+ Register New User ID</option>`;
+    if (newBox) newBox.style.display = sel.value === 'NEW' ? 'block' : 'none';
   }
   document.getElementById('loginWdWindowTag').textContent = `${getWithdrawalWindowText()} Monthly`;
   document.getElementById('loginLockRuleTag').textContent = `🔒 ${appState.config.lockDays}-Day Lock + INR Payouts`;
@@ -1130,6 +1268,50 @@ function loginAsUser() {
     enterApp();
     return;
   }
+
+  if (isUserOnlyMode()) {
+    if (userLoginFlowMode === 'OLD') {
+      const lookupVal = (document.getElementById('oldAccountLookupInput') && document.getElementById('oldAccountLookupInput').value) || '';
+      const found = findMatchingUserByQuery(lookupVal);
+      if (!found) {
+        return showToast('Please enter a valid registered User ID or Mobile Number.', true);
+      }
+      activeUserId = found.uid;
+      setBoundUserUid(found.uid);
+      sessionRole = 'user';
+      isMirrorMode = false;
+      enterApp();
+      return;
+    }
+
+    const name = document.getElementById('regName').value.trim();
+    const rawPhoneInput = document.getElementById('regPhone').value.trim();
+    const tenDigits = extractExact10DigitMobile(rawPhoneInput);
+    if (!name) return showToast('Please enter your Full Name to register a new account.', true);
+    if (!tenDigits) return showToast('Please enter a valid 10-digit mobile number (exactly 10 digits).', true);
+    if (isDuplicateMobileNumber(tenDigits)) {
+      return showToast('This 10-digit mobile number is already registered. Please use a different number.', true);
+    }
+    const phone = tenDigits;
+    const nextNum = 101 + Object.keys(appState.users).length;
+    const newUid = 'UID-' + nextNum;
+    appState.users[newUid] = {
+      uid: newUid, name, phone, principal: 0, lockStart: 0, profit: 0,
+      algoOn: false, wins: 0, totalTrades: 0,
+      kyc: { fullName: name, phone, idNumber: '', frontImg: '', backImg: '', status: 'PENDING' },
+      payout: { holder: name, bank: '', acc: '', ifsc: '', upi: '' },
+      positions: [], history: []
+    };
+    activeUserId = newUid;
+    setBoundUserUid(newUid);
+    saveState(true);
+    sessionRole = 'user';
+    isMirrorMode = false;
+    enterApp();
+    showToast('New account created: ' + newUid);
+    return;
+  }
+
   const sel = document.getElementById('loginUidSelect').value;
   if (sel === 'NEW') {
     const name = document.getElementById('regName').value.trim() || 'New User';
@@ -1144,12 +1326,10 @@ function loginAsUser() {
       positions: [], history: []
     };
     activeUserId = newUid;
-    if (isUserOnlyMode()) setBoundUserUid(newUid);
     saveState(true);
     showToast('New account created: ' + newUid);
   } else {
     activeUserId = sel;
-    if (isUserOnlyMode()) setBoundUserUid(newUidSafe(sel));
   }
   sessionRole = 'user';
   isMirrorMode = false;
@@ -1504,14 +1684,14 @@ function submitDepositRequest() {
     payoutSnapshot: null, feeDetails: null
   });
 
-  const waMsg = `⚡ *Kite X Pro — New Deposit Request*
+  const waMsg = `⚡ *New Deposit Request*
 • Request ID: ${reqId}
 • User: ${u.uid} (${u.name})
-• User Phone: ${u.phone}
+• Mobile: ${u.phone}
 • Amount: $${amt.toFixed(2)}
 • Method: ${method}
 • UTR/Hash: ${utr}`;
-  sendMasterWhatsAppAlert(waMsg, true);
+  sendMasterWhatsAppAlert(waMsg, false);
 
   depScreenshotData = ''; document.getElementById('depImgPreview').style.display = 'none';
   saveState(true); closeModal('depositModal'); renderUserDashboard();
@@ -1606,14 +1786,14 @@ function submitWithdrawRequest() {
     status: 'PENDING', payoutSnapshot: snap, feeDetails
   });
 
-  const waMsg = `💸 *Kite X Pro — New INR Withdrawal Request*
+  const waMsg = `💸 *New INR Withdrawal Request*
 • Request ID: ${reqId}
 • User: ${u.uid} (${u.name})
 • Type: ${wdTypeLabel}
 • Gross USD: $${amt.toFixed(2)}
 • Net INR Payable: ₹${feeDetails.netInr.toFixed(2)}
 • Payout To: ${snap.holder || u.name} | ${snap.upi || (snap.bank + ' ' + snap.acc + ' (' + snap.ifsc + ')')}`;
-  sendMasterWhatsAppAlert(waMsg, true);
+  sendMasterWhatsAppAlert(waMsg, false);
 
   saveState(true); closeModal('withdrawModal'); renderUserDashboard();
   showToast(`INR Withdrawal Request (Net ₹${feeDetails.netInr}) submitted & synced!`);
@@ -1981,7 +2161,15 @@ function saveKycDetails() {
   if (!u) return;
   const k = ensureUserKycObj(u);
   const fullName = document.getElementById('kycFullName').value.trim() || u.name;
-  const phone = document.getElementById('kycPhone').value.trim() || u.phone;
+  const rawKycPhone = document.getElementById('kycPhone').value.trim() || u.phone;
+  const tenKycDigits = extractExact10DigitMobile(rawKycPhone);
+  if (!tenKycDigits) {
+    return showToast('Mobile number must be exactly 10 digits.', true);
+  }
+  if (isDuplicateMobileNumber(tenKycDigits, u.uid)) {
+    return showToast('This 10-digit mobile number is already used by another account.', true);
+  }
+  const phone = tenKycDigits;
   const idNumber = document.getElementById('kycIdNumber').value.trim();
   if (!kycDraftFront && !kycDraftBack && !idNumber) {
     return showToast('Please upload ID front/back photo or enter ID number.', true);
