@@ -386,6 +386,8 @@
           <div class="form-group"><label>Master WhatsApp Alert Number (For Deposit/Withdraw Alerts)</label><input id="cfgMasterWa" placeholder="8980037922"></div>
           <div class="form-group"><label>Receiving UPI ID</label><input id="cfgUpi"></div>
           <div class="form-group"><label>Receiving USDT (TRC20) Address</label><input id="cfgUsdt"></div>
+          <div class="form-group"><label>Optional UPI Barcode / QR URL (Leave blank to hide)</label><input id="cfgUpiQr" placeholder="https://... or leave blank"></div>
+          <div class="form-group"><label>Optional USDT TRC20 Barcode / QR URL (Leave blank to hide)</label><input id="cfgUsdtQr" placeholder="https://... or leave blank"></div>
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
             <div class="form-group"><label>Min Deposit ($)</label><input type="number" id="cfgMinDep"></div>
             <div class="form-group"><label>Lock Days</label><input type="number" id="cfgLockDays"></div>
@@ -476,6 +478,10 @@
           <button class="btn-green" onclick="saveCloudConfig()">🔗 Connect & Sync Now</button>
           <button class="btn-dark" onclick="loadFromSupabase(true)">🔄 Pull Latest from Cloud</button>
           <button class="btn-dark" onclick="exportBackupJson()">📥 Export Full Backup (.json)</button>
+          <label class="btn-primary" style="width:auto; display:inline-block; cursor:pointer; padding:8px 12px;">
+            📤 Import &amp; Merge Backup (.json)
+            <input type="file" accept=".json,application/json" style="display:none;" onchange="importBackupMerge(event)">
+          </label>
         </div>
       </div>
     </div>
@@ -489,13 +495,32 @@
       <b id="depModalTitle">💰 Deposit Request</b>
       <button class="btn-dark" onclick="closeModal('depositModal')">✕</button>
     </div>
-    <div style="background:var(--panel2); padding:10px; border-radius:8px; margin-bottom:10px; font-size:12px;">
-      <div><b>UPI ID:</b> <span class="gold mono" id="modalUpiShow"></span> <span class="muted" id="modalRateShow"></span></div>
-      <div style="margin-top:4px;"><b>USDT (TRC20):</b> <span class="gold mono" id="modalUsdtShow"></span></div>
-      <div class="muted" style="margin-top:4px;" id="modalLockRuleShow"></div>
+    <div class="form-group">
+      <label id="depAmtLabel">Amount ($ USD)</label>
+      <input type="number" id="depAmount" value="100" min="100" oninput="updateDepositPaymentUI()">
     </div>
-    <div class="form-group"><label id="depAmtLabel">Amount ($ USD)</label><input type="number" id="depAmount" value="100" min="100"></div>
-    <div class="form-group"><label>Payment Method</label><select id="depMethod"><option>UPI / Bank Transfer</option><option>USDT (TRC20)</option></select></div>
+    <div class="form-group">
+      <label>Payment Method</label>
+      <select id="depMethod" onchange="updateDepositPaymentUI()">
+        <option value="UPI / Bank Transfer">UPI / Bank Transfer</option>
+        <option value="USDT (TRC20)">USDT (TRC20)</option>
+      </select>
+    </div>
+
+    <div style="background:var(--panel2); border:1px solid var(--border); padding:10px; border-radius:8px; margin-bottom:10px; font-size:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <b id="depPayLabel">UPI ID</b>
+        <button type="button" class="btn-dark" style="padding:3px 8px; font-size:11px;" onclick="copyDepositAddress()">📋 Copy</button>
+      </div>
+      <div class="gold mono" id="depPayAddress" style="margin-top:4px; word-break:break-all;"></div>
+      <img id="depQrImg" alt="Payment Barcode / QR" style="display:none; max-width:180px; margin:8px auto 0; border-radius:6px; border:1px solid var(--border); background:#fff; padding:4px;">
+      <div id="depConvPreview" class="green mono" style="margin-top:8px; font-weight:700;"></div>
+      <div style="margin-top:6px; color:var(--gold); font-size:11px;">
+        ⚠️ Payment ke time <b>Note / Remark</b> mein apna <b class="mono" id="depUidNoteHint">UID</b> zaroor likhein.
+      </div>
+      <div class="muted" style="margin-top:4px; font-size:11px;" id="modalLockRuleShow"></div>
+    </div>
+
     <div class="form-group"><label>Transaction UTR / Hash ID</label><input id="depUtr" placeholder="Enter 12-digit UTR or Tx Hash"></div>
     <div class="form-group">
       <label>📸 Upload Payment Screenshot (Required)</label>
@@ -755,6 +780,8 @@ function defaultState() {
       masterWhatsapp: '8980037922',
       upi: 'kitexpro.pay@upi',
       usdt: 'TX9kLm7Qp2vR8nW4xJ6cB3yH5dF1aZ',
+      upiQr: '',
+      usdtQr: '',
       minDeposit: 100,
       lockDays: 90,
       wdStartDay: 1,
@@ -1653,8 +1680,8 @@ function renderUserDashboard() {
 
   const lockDays = cfg.lockDays || 90;
   if (u.principal > 0 && u.lockStart > 0) {
-    const elapsedDays = Math.min(lockDays, Math.floor((Date.now() - u.lockStart) / 86400000));
-    const remDays = Math.max(0, lockDays - elapsedDays);
+    const remDays = getRemainingLockDays(u, lockDays);
+    const elapsedDays = Math.max(0, lockDays - remDays);
     const pct = Math.min(100, Math.round((elapsedDays / lockDays) * 100));
     document.getElementById('uLockBar').style.width = pct + '%';
     if (remDays === 0) {
@@ -1795,17 +1822,72 @@ function renderUserBottomTable() {
   }
 }
 
+// Daily 12:00 AM (local date change) based countdown
+function getRemainingLockDays(user, lockDays) {
+  const days = Math.max(1, parseInt(lockDays) || 90);
+  if (!user || !user.principal || user.principal <= 0 || !user.lockStart) return 0;
+
+  const now = new Date();
+  const start = new Date(Number(user.lockStart));
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+
+  const elapsedDays = Math.floor((todayMidnight - startMidnight) / 86400000);
+  if (elapsedDays < 0) return days;
+  return Math.max(0, days - elapsedDays);
+}
+
+function updateDepositPaymentUI() {
+  const cfg = appState.config || {};
+  const u = appState.users[activeUserId] || { uid: 'UID' };
+  const methodEl = document.getElementById('depMethod');
+  const method = (methodEl && methodEl.value) || 'UPI / Bank Transfer';
+  const isUpi = method.toLowerCase().includes('upi');
+  const rate = parseFloat(cfg.inrRate) || 100;
+  const usd = Math.max(0, parseFloat(document.getElementById('depAmount').value) || 0);
+
+  document.getElementById('depPayLabel').textContent = isUpi ? 'UPI ID' : 'USDT (TRC20) Address';
+  document.getElementById('depPayAddress').textContent = isUpi ? (cfg.upi || '') : (cfg.usdt || '');
+
+  const qrUrl = ((isUpi ? cfg.upiQr : cfg.usdtQr) || '').trim();
+  const qrEl = document.getElementById('depQrImg');
+  if (qrUrl) {
+    qrEl.src = qrUrl;
+    qrEl.style.display = 'block';
+  } else {
+    qrEl.removeAttribute('src');
+    qrEl.style.display = 'none';
+  }
+
+  document.getElementById('depConvPreview').textContent = isUpi
+    ? `Send: ₹${(usd * rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })} (1 USD = ₹${rate})`
+    : `Send: ${usd.toFixed(2)} USDT (TRC20) | ≈ ₹${(usd * rate).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+  document.getElementById('depUidNoteHint').textContent = u.uid || 'UID';
+}
+
+function copyDepositAddress() {
+  const txt = (document.getElementById('depPayAddress').textContent || '').trim();
+  if (!txt) return showToast('Address not configured!', true);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(
+      () => showToast('Copied: ' + txt),
+      () => showToast('Copy failed, please select and copy manually.', true)
+    );
+  } else {
+    showToast('Copy not supported on this browser.', true);
+  }
+}
+
 function openDepositModal() {
   const cfg = appState.config;
   if (!cfg.allowDeposit) return showToast('New deposits are temporarily paused.', true);
   document.getElementById('depModalTitle').textContent = `💰 Deposit Request (Min $${cfg.minDeposit})`;
-  document.getElementById('modalUpiShow').textContent = cfg.upi;
-  document.getElementById('modalRateShow').textContent = `(1 USD = ₹${cfg.inrRate})`;
-  document.getElementById('modalUsdtShow').textContent = cfg.usdt;
   document.getElementById('modalLockRuleShow').textContent = `⚠️ Once approved, principal remains locked for ${cfg.lockDays} days.`;
   document.getElementById('depAmtLabel').textContent = `Amount ($ USD — Minimum $${cfg.minDeposit})`;
   document.getElementById('depAmount').min = cfg.minDeposit;
   document.getElementById('depAmount').value = cfg.minDeposit;
+  updateDepositPaymentUI();
   openModal('depositModal');
 }
 
@@ -2070,7 +2152,7 @@ function renderMasterDashboard() {
   document.getElementById('pendingBadge').textContent = pendingReqs.length;
 
   document.getElementById('masterUsersTable').innerHTML = usersArr.map(u => {
-    const rem = u.principal > 0 ? Math.max(0, cfg.lockDays - Math.floor((Date.now() - u.lockStart) / 86400000)) : 0;
+    const rem = getRemainingLockDays(u, cfg.lockDays);
     const k = ensureUserKycObj(u);
     const payInfo = u.payout.upi || (u.payout.acc ? `${u.payout.bank} (${u.payout.acc})` : '<span class="muted">Not Set</span>');
     const kycBadge = k.status === 'SUBMITTED'
@@ -2136,6 +2218,8 @@ function renderMasterDashboard() {
   document.getElementById('cfgMasterWa').value = cfg.masterWhatsapp || '8980037922';
   document.getElementById('cfgUpi').value = cfg.upi;
   document.getElementById('cfgUsdt').value = cfg.usdt;
+  if (document.getElementById('cfgUpiQr')) document.getElementById('cfgUpiQr').value = cfg.upiQr || '';
+  if (document.getElementById('cfgUsdtQr')) document.getElementById('cfgUsdtQr').value = cfg.usdtQr || '';
   document.getElementById('cfgMinDep').value = cfg.minDeposit;
   document.getElementById('cfgLockDays').value = cfg.lockDays;
   document.getElementById('cfgInrRate').value = cfg.inrRate;
@@ -2197,6 +2281,8 @@ function saveMasterLiveSettings() {
   appState.config.masterWhatsapp = document.getElementById('cfgMasterWa').value.trim() || '8980037922';
   appState.config.upi = document.getElementById('cfgUpi').value.trim() || 'kitexpro.pay@upi';
   appState.config.usdt = document.getElementById('cfgUsdt').value.trim();
+  appState.config.upiQr = (document.getElementById('cfgUpiQr') ? document.getElementById('cfgUpiQr').value : '').trim();
+  appState.config.usdtQr = (document.getElementById('cfgUsdtQr') ? document.getElementById('cfgUsdtQr').value : '').trim();
   appState.config.minDeposit = Math.max(10, parseFloat(document.getElementById('cfgMinDep').value) || 100);
   appState.config.lockDays = Math.max(1, parseInt(document.getElementById('cfgLockDays').value) || 90);
   appState.config.inrRate = Math.max(1, parseFloat(document.getElementById('cfgInrRate').value) || 85);
@@ -2334,6 +2420,50 @@ async function saveCloudConfig() {
 function exportBackupJson() {
   const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'kitex-pro-backup.json'; a.click();
+}
+
+function importBackupMerge(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const incoming = JSON.parse(e.target.result);
+      appState.config = {
+        ...appState.config,
+        ...(incoming.config || {}),
+        upiQr: (incoming.config && incoming.config.upiQr !== undefined) ? incoming.config.upiQr : (appState.config.upiQr || ''),
+        usdtQr: (incoming.config && incoming.config.usdtQr !== undefined) ? incoming.config.usdtQr : (appState.config.usdtQr || '')
+      };
+      const mergedUsers = { ...(appState.users || {}) };
+      Object.entries(incoming.users || {}).forEach(([uid, uData]) => {
+        mergedUsers[uid] = {
+          ...(mergedUsers[uid] || {}),
+          ...uData,
+          kyc: { ...((mergedUsers[uid] && mergedUsers[uid].kyc) || {}), ...(uData.kyc || {}) },
+          payout: { ...((mergedUsers[uid] && mergedUsers[uid].payout) || {}), ...(uData.payout || {}) }
+        };
+      });
+      appState.users = mergedUsers;
+
+      const reqMap = new Map();
+      (appState.requests || []).forEach(r => reqMap.set(r.id, r));
+      (incoming.requests || []).forEach(r => reqMap.set(r.id, { ...(reqMap.get(r.id) || {}), ...r }));
+      appState.requests = Array.from(reqMap.values());
+
+      if (incoming.faqs && Array.isArray(incoming.faqs)) appState.faqs = incoming.faqs;
+      if (incoming.whatsappLogs && Array.isArray(incoming.whatsappLogs)) appState.whatsappLogs = incoming.whatsappLogs;
+      if (incoming.chats && Array.isArray(incoming.chats)) appState.chats = incoming.chats;
+
+      saveState(true);
+      renderAll();
+      showToast('Backup merged! Existing registered IDs are preserved.');
+    } catch (err) {
+      showToast('Invalid JSON backup file!', true);
+    }
+    ev.target.value = '';
+  };
+  reader.readAsText(file);
 }
 
 
